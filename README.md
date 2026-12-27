@@ -14,7 +14,7 @@ Abra o `index.html` no navegador do computador ligado ao projetor (ou publique n
 2. **Tamanho das estrelas**: meça um adesivo grande e um pequeno (largura de ponta a ponta) e informe em cm. Começa com 2 cm e 1 cm. Mudar no painel muda todas daquele tipo; selecionando uma estrela, dá para mudar só ela. O último tamanho usado fica salvo e vale para as próximas.
 3. **Quadro**: é sempre a imagem inteira do projetor, calculada sozinha pela calibração. Para mudar o tamanho na parede, use o zoom e a distância do projetor e calibre de novo.
 4. **Montar**: escolha a ferramenta (1 grande, 2 pequena, 3 selecionar), clique para adicionar, arraste para mover, roda do mouse ou `R` para girar, `Del` para remover. *Distribuir aleatoriamente* cria um céu inicial.
-5. **Faixas de rodameio**: *Adicionar faixa* (ou `B`) coloca uma faixa na largura do quadro; arraste para mover, puxe o canto para mudar o tamanho, ou digite posição, comprimento, altura e cor.
+5. **Faixas de rodameio**: *Adicionar faixa* (ou `B`) coloca uma faixa na largura do quadro. Na imagem (no notebook ou no projetor), arraste para mover e puxe qualquer borda ou canto para mudar o tamanho. No painel, altura, distância do topo e cor mudam na hora.
 6. **Projetar**: *Projetar em tela cheia* esconde o painel (`H` mostra de novo). Marque *Travar* para não mover nada sem querer enquanto cola.
 
 ### Usando duas telas (recomendado)

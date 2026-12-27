@@ -114,7 +114,7 @@ body.hide #zoomBar,body.hide #calWarn,body.proj #zoomBar,body.proj #calWarn,#zoo
       <input type="color" id="f-c" aria-label="Cor da faixa">
       <button id="f-full">Largura do quadro</button><button id="f-turn">Girar 90°</button><button id="f-dup">Duplicar</button><button id="f-del" class="warn">Remover</button>
     </div>
-    <p class="hint">Arraste a faixa para mover. Arraste o quadradinho do canto inferior direito para mudar o tamanho.</p>
+    <p class="hint">Na imagem: arraste a faixa para mover; puxe qualquer borda ou canto para mudar o tamanho.</p>
   </section>
 
   <section>
@@ -136,10 +136,10 @@ body.hide #zoomBar,body.hide #calWarn,body.proj #zoomBar,body.proj #calWarn,#zoo
     <h2>Faixas de rodameio</h2>
     <div class="grid2">
       <label>Altura da faixa (cm)<input type="number" id="nb-h" step="0.5" min="0.5"></label>
-      <label>Distância do topo do quadro (cm)<input type="number" id="nb-y" step="1" min="0"></label>
+      <label>Distância do topo (cm)<input type="number" id="nb-y" step="0.5" min="0"></label>
     </div>
     <div class="row"><input type="color" id="nb-c" aria-label="Cor da nova faixa"><button id="nb-add" style="flex:1">Adicionar faixa <kbd>B</kbd></button></div>
-    <p class="hint">A faixa nova ocupa toda a largura do quadro. Depois de colocada, selecione para ajustar posição, tamanho e cor. <span id="n-bars"></span></p>
+    <p class="hint">Altura, distância e cor mudam na hora a faixa selecionada (ou todas, se nenhuma estiver selecionada) e valem para as próximas. Na imagem: arraste a faixa para mover e puxe as bordas ou os cantos para mudar o tamanho. <span id="n-bars"></span></p>
   </section>
 
   <section>
@@ -379,7 +379,8 @@ function draw() {
     if (b.id === selId) {
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5 * px; ctx.setLineDash([4 * px, 4 * px]);
       ctx.strokeRect(b.x - 3 * px, b.y - 3 * px, b.w + 6 * px, b.h + 6 * px); ctx.setLineDash([]);
-      const hs = 10 * px; ctx.fillStyle = '#fff'; ctx.fillRect(b.x + b.w - hs / 2, b.y + b.h - hs / 2, hs, hs);
+      const hs = 10 * px, hy = 10 / S.scale.y / camNow().z; ctx.fillStyle = '#fff';
+      for (const [x, y] of [[0, 0], [.5, 0], [1, 0], [0, .5], [1, .5], [0, 1], [.5, 1], [1, 1]]) ctx.fillRect(b.x + b.w * x - hs / 2, b.y + b.h * y - hy / 2, hs, hy);
     }
   }
 
@@ -433,7 +434,7 @@ function drawCalib() {
 /* ---------- interface ---------- */
 const fmt = n => (Math.round(n * 10) / 10).toLocaleString('pt-BR');
 const round = n => Math.round(n * 10) / 10;
-function setVal(id, v) { const el = $(id); if (document.activeElement !== el) el.value = v; }
+function setVal(id, v) { const el = $(id); if (document.activeElement !== el || !document.hasFocus()) el.value = v; }
 function ui() {
   if (PROJ) return;
   $('zoomBar').hidden = realMode(); $('z-txt').textContent = Math.round(camNow().z * 100) + '%';
@@ -443,7 +444,8 @@ function ui() {
     setVal('z-' + t, S.types[t].size); $('c-' + t).value = S.types[t].color;
     $('n-' + t).textContent = S.stars.filter(s => s.type === t).length;
   }
-  setVal('nb-h', S.barNew.h); setVal('nb-y', S.barNew.y); $('nb-c').value = S.barNew.color;
+  const bt = selBar() || S.bars[S.bars.length - 1];
+  setVal('nb-h', bt ? round(bt.h) : S.barNew.h); setVal('nb-y', bt ? round(bt.y) : S.barNew.y); $('nb-c').value = bt ? bt.color : S.barNew.color;
   $('n-bars').textContent = S.bars.length ? `Faixas no quadro: ${S.bars.length}.` : '';
   for (const k of ['border', 'grid', 'outline', 'num', 'lock', 'test']) $('o-' + k).checked = S.show[k];
   $('scaleTxt').textContent = `${fmt(S.scale.x)} × ${fmt(S.scale.y)} px/cm` + (S.scale.calibrated ? '' : ' (não calibrado)');
@@ -545,22 +547,34 @@ function onAreaEdge(cx, cy) {
   const inX = cx > a.x - tx && cx < a.x + a.w + tx, inY = cy > a.y - ty && cy < a.y + a.h + ty;
   return inX && inY && (Math.abs(cx - a.x) < tx || Math.abs(cx - a.x - a.w) < tx || Math.abs(cy - a.y) < ty || Math.abs(cy - a.y - a.h) < ty);
 }
+// borda ou canto de uma faixa sob o ponteiro: { o, l, r, t, b }
 function onHandle(cx, cy) {
-  const b = selBar(); if (!b) return null;
-  const tol = 10 / ex();
-  return Math.abs(cx - (b.x + b.w)) <= tol && Math.abs(cy - (b.y + b.h)) <= tol ? b : null;
+  const tx = 7 / ex(), ty = 7 / ey();
+  const order = [...S.bars].reverse().sort((a, b) => (b.id === selId) - (a.id === selId));
+  for (const o of order) {
+    if (cx < o.x - tx || cx > o.x + o.w + tx || cy < o.y - ty || cy > o.y + o.h + ty) continue;
+    const e = { o, l: Math.abs(cx - o.x) < tx, r: Math.abs(cx - o.x - o.w) < tx, t: Math.abs(cy - o.y) < ty, b: Math.abs(cy - o.y - o.h) < ty };
+    if (e.l && e.r) e.l = cx < o.x + o.w / 2, e.r = !e.l; // faixa estreita na tela
+    if (e.t && e.b) e.t = cy < o.y + o.h / 2, e.b = !e.t;
+    if (e.l || e.r || e.t || e.b) return e;
+  }
+  return null;
 }
+const edgeCursor = e => (e.l && e.t) || (e.r && e.b) ? 'nwse-resize' : (e.r && e.t) || (e.l && e.b) ? 'nesw-resize' : e.l || e.r ? 'ew-resize' : 'ns-resize';
+function starHit(cx, cy) { const h = hit(cx, cy); return h && h.kind === 'star' ? h : null; }
 let drag = null, wheelT = null;
 {
   cv.addEventListener('pointerdown', e => {
     if (calibOn) return;
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
     cv.setPointerCapture(e.pointerId);
     const [cx, cy] = toCm(e.clientX, e.clientY);
     const pan = e.button === 1 || e.button === 2;
-    const hb = !pan && !S.show.lock && onHandle(cx, cy);
+    const hb = !pan && !S.show.lock && !starHit(cx, cy) && onHandle(cx, cy);
     const h = pan || hb ? null : hit(cx, cy);
     if (hb) {
-      drag = { mode: 'resize', o: hb, moved: false };
+      selId = hb.o.id;
+      drag = { mode: 'resize', o: hb.o, e: hb, sx: cx, sy: cy, r0: { x: hb.o.x, y: hb.o.y, w: hb.o.w, h: hb.o.h }, moved: false };
     } else if (!pan && !h && onAreaEdge(cx, cy)) {
       drag = { mode: 'area', x: e.clientX, y: e.clientY, vx: S.view.x, vy: S.view.y };
     } else if (h) {
@@ -582,7 +596,8 @@ let drag = null, wheelT = null;
   cv.addEventListener('pointermove', e => {
     const [cx, cy] = toCm(e.clientX, e.clientY);
     if (!drag) {
-      cv.style.cursor = calibOn ? 'default' : onHandle(cx, cy) ? 'nwse-resize' : hit(cx, cy) ? 'grab' : onAreaEdge(cx, cy) ? 'move' : (tool === 'mover' ? 'default' : 'crosshair');
+      const eh = !calibOn && !S.show.lock && !starHit(cx, cy) && onHandle(cx, cy);
+      cv.style.cursor = calibOn ? 'default' : eh ? edgeCursor(eh) : hit(cx, cy) ? 'grab' : onAreaEdge(cx, cy) ? 'move' : (tool === 'mover' ? 'default' : 'crosshair');
       return;
     }
     if ((drag.mode === 'move' || drag.mode === 'resize') && !drag.moved) { snap(); drag.moved = true; }
@@ -590,7 +605,12 @@ let drag = null, wheelT = null;
       drag.o.x = round(cx + drag.dx); drag.o.y = round(cy + drag.dy);
       cv.style.cursor = 'grabbing';
     } else if (drag.mode === 'resize') {
-      drag.o.w = Math.max(0.5, round(cx - drag.o.x)); drag.o.h = Math.max(0.5, round(cy - drag.o.y));
+      const { e: ed, r0, o } = drag, dx = cx - drag.sx, dy = cy - drag.sy, M = 0.5;
+      if (ed.r) o.w = Math.max(M, round(r0.w + dx));
+      if (ed.l) { o.x = round(Math.min(r0.x + r0.w - M, r0.x + dx)); o.w = round(r0.x + r0.w - o.x); }
+      if (ed.b) o.h = Math.max(M, round(r0.h + dy));
+      if (ed.t) { o.y = round(Math.min(r0.y + r0.h - M, r0.y + dy)); o.h = round(r0.y + r0.h - o.y); }
+      S.barNew.h = o.h;
     } else if (drag.mode === 'pan') {
       cam = { x: drag.cx - (e.clientX - drag.x) / (S.scale.x * drag.z), y: drag.cy - (e.clientY - drag.y) / (S.scale.y * drag.z), z: drag.z, auto: false };
       draw(); ui(); return;
@@ -661,20 +681,29 @@ for (const t of ['grande', 'pequena']) {
   $('z-' + t).addEventListener('change', () => { snapped = false; });
   $('c-' + t).addEventListener('input', () => { S.types[t].color = $('c-' + t).value; changed(); });
 }
-for (const [id, k, min] of [['f-x', 'x'], ['f-y', 'y'], ['f-w', 'w', 0.5], ['f-h', 'h', 0.5]]) {
-  $(id).addEventListener('change', () => {
-    const b = selBar(), v = parseFloat($(id).value); if (!b || !isFinite(v) || (min && v < min)) return;
-    snap(); b[k] = v; if (k === 'h') S.barNew.h = v; changed();
+// um passo de desfazer por campo editado, mesmo atualizando a cada tecla
+function liveInput(id, apply) {
+  let snapped = false;
+  $(id).addEventListener('focus', () => { snapped = false; });
+  $(id).addEventListener('input', () => {
+    const v = parseFloat($(id).value); if (!isFinite(v)) return;
+    if (!snapped) { snap(); snapped = true; }
+    if (apply(v) !== false) changed();
   });
+}
+for (const [id, k, min] of [['f-x', 'x'], ['f-y', 'y'], ['f-w', 'w', 0.5], ['f-h', 'h', 0.5]]) {
+  liveInput(id, v => { const b = selBar(); if (!b || (min && v < min)) return false; b[k] = v; if (k === 'h') S.barNew.h = v; if (k === 'y') S.barNew.y = v; });
 }
 $('f-c').addEventListener('input', () => { const b = selBar(); if (!b) return; b.color = S.barNew.color = $('f-c').value; changed(); });
 $('f-full').onclick = () => { const b = selBar(); if (!b) return; snap(); b.x = 0; b.w = S.board.w; changed(); };
 $('f-turn').onclick = () => { const b = selBar(); if (b) turnBar(b); };
 $('f-del').onclick = delSel;
 $('f-dup').onclick = () => { const b = selBar(); if (!b) return; snap(); const n = { ...b, id: uid(), y: round(b.y + b.h + 5) }; S.bars.push(n); selId = n.id; changed(); };
-$('nb-h').addEventListener('change', () => { const v = parseFloat($('nb-h').value); if (v > 0) { S.barNew.h = v; changed(); } });
-$('nb-y').addEventListener('change', () => { const v = parseFloat($('nb-y').value); if (v >= 0) { S.barNew.y = v; changed(); } });
-$('nb-c').addEventListener('input', () => { S.barNew.color = $('nb-c').value; changed(); });
+// seção "Faixas": muda a faixa selecionada, ou todas se nenhuma estiver selecionada
+const barTargets = () => selBar() ? [selBar()] : S.bars;
+liveInput('nb-h', v => { if (!(v > 0)) return false; S.barNew.h = v; barTargets().forEach(b => b.h = v); });
+liveInput('nb-y', v => { if (!(v >= 0)) return false; S.barNew.y = v; barTargets().forEach(b => b.y = v); });
+$('nb-c').addEventListener('input', () => { S.barNew.color = $('nb-c').value; barTargets().forEach(b => b.color = S.barNew.color); changed(); });
 $('nb-add').onclick = addBar;
 
 for (const k of ['border', 'grid', 'outline', 'num', 'lock', 'test']) {
