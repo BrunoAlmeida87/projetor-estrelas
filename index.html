@@ -58,6 +58,10 @@ body.proj:fullscreen canvas,body.proj.idle canvas{cursor:none}
 #projHint h2{font-size:20px}
 .pill{display:inline-block;font-size:12px;border-radius:99px;padding:2px 8px;background:#1c2330;color:var(--mute)}
 .pill.ok{background:#173322;color:#9be0b4}
+#zoomBar{position:fixed;left:12px;bottom:12px;z-index:2;display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:#11151cdd;border:1px solid var(--line);border-radius:8px;padding:6px}
+#zoomBar span{font-size:13px;color:var(--mute);padding:0 4px}
+#calWarn{position:fixed;left:12px;bottom:70px;z-index:2;max-width:min(520px,calc(100vw - 400px));background:#2a2112;border:1px solid #5a4520;color:#f6deb0;border-radius:8px;padding:8px 12px;font-size:14px;cursor:pointer}
+body.hide #zoomBar,body.hide #calWarn,body.proj #zoomBar,body.proj #calWarn,#zoomBar[hidden],#calWarn[hidden]{display:none}
 #calibBox{position:fixed;left:50%;top:50%;transform:translate(-50%,-30%);width:340px;max-width:70vw;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;z-index:4}
 </style>
 </head>
@@ -80,7 +84,7 @@ body.proj:fullscreen canvas,body.proj.idle canvas{cursor:none}
       <button id="t-pequena" data-tool="pequena"><svg viewBox="-1 -1 2 2"><path fill="#e3cfa8" d=""/></svg>Pequena <kbd>2</kbd></button>
       <button id="t-mover" data-tool="mover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3l14 9-6 1-3 6z"/></svg>Selecionar <kbd>3</kbd></button>
     </div>
-    <p class="hint">Clique no quadro para colocar uma estrela. Arraste para mover. Roda do mouse gira a estrela selecionada. Com “Selecionar”, arrastar o fundo desloca a vista.</p>
+    <p class="hint">Clique no quadro para colocar uma estrela. Arraste para mover. Roda do mouse gira a estrela selecionada; sem seleção, a roda dá zoom na prévia. Arrastar o fundo move a prévia. Arraste a borda amarela para escolher a parte da parede que o projetor mostra.</p>
   </section>
 
   <section id="sel" hidden>
@@ -231,9 +235,15 @@ body.proj:fullscreen canvas,body.proj.idle canvas{cursor:none}
 </div>
 <div id="projHint" hidden>
   <h2>Janela do projetor</h2>
-  <p>Arraste esta janela para a tela do projetor e dê <b>dois cliques</b> aqui (ou aperte <kbd>F</kbd>) para tela cheia.</p>
-  <p class="hint">Edite as estrelas pela janela principal, no notebook.</p>
+  <p>Arraste esta janela para a tela do projetor e clique em <b>Tela cheia</b> (ou aperte <kbd>F</kbd>).</p>
+  <div class="row" style="justify-content:center"><button class="on" id="ph-fs">Tela cheia</button><button id="ph-x">Fechar aviso</button></div>
+  <p class="hint">Aqui também dá para mexer: clique para colocar, arraste para mover, roda do mouse ou <kbd>R</kbd> gira, <kbd>Del</kbd> remove, <kbd>1</kbd> grande, <kbd>2</kbd> pequena, <kbd>3</kbd> selecionar, <kbd>Ctrl Z</kbd> desfaz.</p>
 </div>
+<div id="zoomBar">
+  <button id="z-out" title="Afastar">−</button><span id="z-txt">100%</span><button id="z-in" title="Aproximar">+</button>
+  <button id="z-fit">Ver quadro inteiro</button><button id="z-real">Tamanho real</button>
+</div>
+<div id="calWarn" hidden>Ainda não calibrado: o tamanho na parede ainda não é o real. Clique aqui para calibrar.</div>
 <div id="toast"></div>
 
 <script>
@@ -284,7 +294,7 @@ let tool = 'grande', selId = null, calibOn = false;
 let undoStack = [], redoStack = [];
 let W = 0, H = 0, dpr = 1;
 let proj = null;            // informações da janela do projetor conectada
-let fit = { z: 1, ox: 0, oy: 0 }; // prévia reduzida quando há janela do projetor
+let cam = { x: 0, y: 0, z: 1, auto: true }; // câmera da prévia no editor (não afeta a projeção)
 
 function uid() { return Math.random().toString(36).slice(2, 9); }
 const sel = () => S.stars.find(s => s.id === selId);
@@ -309,32 +319,42 @@ document.querySelectorAll('.tools path[d=""]').forEach(el => {
 /* ---------- tela e escala ---------- */
 // dimensões da tela que vai para a parede (janela do projetor, se conectada)
 const screenDims = () => proj ? { W: proj.W, H: proj.H, dpr: proj.dpr } : { W, H, dpr };
-function computeFit() {
-  if (!proj || PROJ) { fit = { z: 1, ox: 0, oy: 0 }; return; }
-  const panelW = document.body.classList.contains('hide') ? 0 : $('panel').offsetWidth;
-  const aw = Math.max(100, W - panelW - 40), ah = Math.max(100, H - 60);
-  const z = Math.min(aw / proj.W, ah / proj.H, 1);
-  fit = { z, ox: 20 + (aw - proj.W * z) / 2, oy: 40 + (ah - proj.H * z) / 2 };
+// modo real: 1 px da tela = o que vai para a parede (janela do projetor, ou esta tela com o painel escondido)
+const realMode = () => PROJ || document.body.classList.contains('hide');
+const panelW = () => document.body.classList.contains('hide') ? 0 : $('panel').offsetWidth;
+const areaCm = () => { const d = screenDims(); return { x: S.view.x, y: S.view.y, w: d.W / S.scale.x, h: d.H / S.scale.y }; };
+function fitCam() {
+  const a = areaCm(), bx = Math.min(0, a.x), by = Math.min(0, a.y);
+  const bw = Math.max(S.board.w, a.x + a.w) - bx, bh = Math.max(S.board.h, a.y + a.h) - by;
+  const aw = Math.max(100, W - panelW() - 48), ah = Math.max(100, H - (S.scale.calibrated ? 130 : 190));
+  const z = Math.min(aw / (bw * S.scale.x), ah / (bh * S.scale.y));
+  cam = { z, auto: true, x: bx - (aw / (S.scale.x * z) - bw) / 2 - 24 / (S.scale.x * z), y: by - 50 / (S.scale.y * z) };
 }
-const ex = () => S.scale.x * fit.z, ey = () => S.scale.y * fit.z;
-const toCm = (px, py) => [(px - fit.ox) / ex() + S.view.x, (py - fit.oy) / ey() + S.view.y];
-
+const camNow = () => realMode() ? { x: S.view.x, y: S.view.y, z: 1 } : (cam.auto && fitCam(), cam);
+const ex = () => S.scale.x * camNow().z, ey = () => S.scale.y * camNow().z;
+const toCm = (px, py) => { const c = camNow(); return [px / ex() + c.x, py / ey() + c.y]; };
+function zoomAt(f, px, py) {
+  const [cx, cy] = toCm(px, py);
+  cam = { ...camNow(), auto: false };
+  cam.z = Math.min(4, Math.max(0.02, cam.z * f));
+  cam.x = cx - px / ex(); cam.y = cy - py / ey();
+  draw(); ui();
+}
 function resize() {
   dpr = window.devicePixelRatio || 1;
   W = innerWidth; H = innerHeight;
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   cv.style.width = W + 'px'; cv.style.height = H + 'px';
-  if (PROJ) { $('projHint').hidden = !!document.fullscreenElement; announce(); }
+  if (PROJ) { if (document.fullscreenElement) $('projHint').hidden = true; announce(); }
   draw(); ui();
 }
 
 /* ---------- desenho ---------- */
 function draw() {
-  computeFit();
-  const sx = ex(), sy = ey();
+  const c = camNow(), sx = ex(), sy = ey();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
-  ctx.setTransform(dpr * sx, 0, 0, dpr * sy, (fit.ox - S.view.x * sx) * dpr, (fit.oy - S.view.y * sy) * dpr);
+  ctx.setTransform(dpr * sx, 0, 0, dpr * sy, -c.x * sx * dpr, -c.y * sy * dpr);
   const px = 1 / sx; // 1 pixel em cm (aprox.)
   const { w, h } = S.board;
 
@@ -384,15 +404,14 @@ function draw() {
     }
   });
 
-  // contorno da área do projetor na prévia do notebook
-  if (proj && !PROJ) {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.strokeStyle = '#f2c879'; ctx.lineWidth = 1.5;
-    ctx.strokeRect(fit.ox, fit.oy, proj.W * fit.z, proj.H * fit.z);
-    ctx.fillStyle = '#f2c879'; ctx.font = '13px Outfit, sans-serif';
-    ctx.fillText(`Área do projetor (prévia ${Math.round(fit.z * 100)}%)`, fit.ox, fit.oy - 8);
+  // área que o projetor mostra, na prévia do editor
+  if (!realMode()) {
+    const a = areaCm();
+    ctx.strokeStyle = '#f2c879'; ctx.lineWidth = 2 * px; ctx.strokeRect(a.x, a.y, a.w, a.h);
+    ctx.fillStyle = '#f2c879'; ctx.font = `${13 * px}px Outfit, sans-serif`;
+    ctx.fillText(`Área projetada${proj ? ' (janela do projetor)' : ''}: ${fmt(a.w)} × ${fmt(a.h)} cm — arraste a borda para mover`, a.x, a.y - 8 * px);
   }
-  if (calibOn && (PROJ || !proj)) drawCalib();
+  if (calibOn && realMode()) drawCalib();
 }
 function line(a, b, c, d) { ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke(); }
 
@@ -424,6 +443,8 @@ const round = n => Math.round(n * 10) / 10;
 function setVal(id, v) { const el = $(id); if (document.activeElement !== el) el.value = v; }
 function ui() {
   if (PROJ) return;
+  $('zoomBar').hidden = realMode(); $('z-txt').textContent = Math.round(camNow().z * 100) + '%';
+  $('calWarn').hidden = S.scale.calibrated || realMode();
   for (const t of ['grande', 'pequena', 'mover']) $('t-' + t).classList.toggle('on', tool === t);
   for (const t of ['grande', 'pequena']) {
     setVal('z-' + t, S.types[t].size); $('c-' + t).value = S.types[t].color;
@@ -475,12 +496,12 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add
 
 /* ---------- comunicação com a janela do projetor ---------- */
 function post(m) { try { chan && chan.postMessage(m); } catch (e) {} }
-function broadcast() { if (!PROJ) post({ type: 'state', S, selId, calibOn }); }
+function broadcast() { post({ type: 'state', S, selId, calibOn, tool, from: PROJ ? 'proj' : 'main' }); }
 function announce() { post({ type: 'screen', W, H, dpr, fs: !!document.fullscreenElement }); }
 if (chan) chan.onmessage = ({ data: m }) => {
   if (!m) return;
   if (PROJ) {
-    if (m.type === 'state') { S = merge(defaults(), m.S); selId = m.selId; calibOn = m.calibOn; draw(); }
+    if (m.type === 'state' && m.from === 'main') { S = merge(defaults(), m.S); selId = m.selId; calibOn = m.calibOn; if (m.tool) tool = m.tool; draw(); }
     if (m.type === 'ping') announce();
   } else {
     if (m.type === 'screen') {
@@ -490,15 +511,16 @@ if (chan) chan.onmessage = ({ data: m }) => {
       draw(); ui();
     }
     if (m.type === 'bye') { proj = null; draw(); ui(); }
+    if (m.type === 'state' && m.from === 'proj') { S = merge(defaults(), m.S); selId = m.selId; if (m.tool) tool = m.tool; draw(); ui(); }
   }
 };
 if (PROJ) {
   document.body.classList.add('proj');
+  $('projHint').hidden = false;
   setInterval(announce, 2000);
-  cv.addEventListener('dblclick', () => fullscreen(!document.fullscreenElement));
-  $('projHint').addEventListener('dblclick', () => fullscreen(true));
+  $('ph-fs').onclick = () => fullscreen(true);
+  $('ph-x').onclick = () => { $('projHint').hidden = true; };
   let idleT; addEventListener('pointermove', () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 2500); });
-  addEventListener('storage', e => { if (e.key === KEY) { S = loadSaved(); draw(); } });
 } else {
   setInterval(() => { if (proj && Date.now() - proj.t > 6000) { proj = null; draw(); ui(); } }, 2000);
   post({ type: 'ping' });
@@ -525,13 +547,19 @@ function hit(cx, cy) {
   }
   return null;
 }
+function onAreaEdge(cx, cy) {
+  if (realMode()) return false;
+  const a = areaCm(), tx = 8 / ex(), ty = 8 / ey();
+  const inX = cx > a.x - tx && cx < a.x + a.w + tx, inY = cy > a.y - ty && cy < a.y + a.h + ty;
+  return inX && inY && (Math.abs(cx - a.x) < tx || Math.abs(cx - a.x - a.w) < tx || Math.abs(cy - a.y) < ty || Math.abs(cy - a.y - a.h) < ty);
+}
 function onHandle(cx, cy) {
   const b = selBar(); if (!b) return null;
   const tol = 10 / ex();
   return Math.abs(cx - (b.x + b.w)) <= tol && Math.abs(cy - (b.y + b.h)) <= tol ? b : null;
 }
 let drag = null, wheelT = null;
-if (!PROJ) {
+{
   cv.addEventListener('pointerdown', e => {
     if (calibOn) return;
     cv.setPointerCapture(e.pointerId);
@@ -541,6 +569,8 @@ if (!PROJ) {
     const h = pan || hb ? null : hit(cx, cy);
     if (hb) {
       drag = { mode: 'resize', o: hb, moved: false };
+    } else if (!pan && !h && onAreaEdge(cx, cy)) {
+      drag = { mode: 'area', x: e.clientX, y: e.clientY, vx: S.view.x, vy: S.view.y };
     } else if (h) {
       selId = h.o.id;
       if (!S.show.lock) drag = { mode: 'move', o: h.o, dx: h.o.x - cx, dy: h.o.y - cy, moved: false };
@@ -551,25 +581,31 @@ if (!PROJ) {
       drag = { mode: 'move', o: n, dx: n.x - cx, dy: n.y - cy, moved: true };
     } else {
       selId = null;
-      drag = { mode: 'pan', x: e.clientX, y: e.clientY, vx: S.view.x, vy: S.view.y };
+      const c = camNow();
+      drag = { mode: realMode() ? 'view' : 'pan', x: e.clientX, y: e.clientY, vx: S.view.x, vy: S.view.y, cx: c.x, cy: c.y, z: c.z };
+      if (drag.mode === 'view' && tool !== 'mover') drag = null;
     }
     changed();
   });
   cv.addEventListener('pointermove', e => {
     const [cx, cy] = toCm(e.clientX, e.clientY);
     if (!drag) {
-      cv.style.cursor = calibOn ? 'default' : onHandle(cx, cy) ? 'nwse-resize' : hit(cx, cy) ? 'grab' : (tool === 'mover' ? 'default' : 'crosshair');
+      cv.style.cursor = calibOn ? 'default' : onHandle(cx, cy) ? 'nwse-resize' : hit(cx, cy) ? 'grab' : onAreaEdge(cx, cy) ? 'move' : (tool === 'mover' ? 'default' : 'crosshair');
       return;
     }
-    if (drag.mode !== 'pan' && !drag.moved) { snap(); drag.moved = true; }
+    if ((drag.mode === 'move' || drag.mode === 'resize') && !drag.moved) { snap(); drag.moved = true; }
     if (drag.mode === 'move') {
       drag.o.x = round(cx + drag.dx); drag.o.y = round(cy + drag.dy);
       cv.style.cursor = 'grabbing';
     } else if (drag.mode === 'resize') {
       drag.o.w = Math.max(0.5, round(cx - drag.o.x)); drag.o.h = Math.max(0.5, round(cy - drag.o.y));
+    } else if (drag.mode === 'pan') {
+      cam = { x: drag.cx - (e.clientX - drag.x) / (S.scale.x * drag.z), y: drag.cy - (e.clientY - drag.y) / (S.scale.y * drag.z), z: drag.z, auto: false };
+      draw(); ui(); return;
     } else {
-      S.view.x = drag.vx - (e.clientX - drag.x) / ex();
-      S.view.y = drag.vy - (e.clientY - drag.y) / ey();
+      const k = drag.mode === 'area' ? -1 : 1; // borda: arrasta a área junto; tela real: arrasta o conteúdo
+      S.view.x = round(drag.vx - k * (e.clientX - drag.x) / ex());
+      S.view.y = round(drag.vy - k * (e.clientY - drag.y) / ey());
     }
     broadcast(); draw(); ui();
   });
@@ -578,7 +614,9 @@ if (!PROJ) {
   cv.addEventListener('pointercancel', end);
   cv.addEventListener('contextmenu', e => e.preventDefault());
   cv.addEventListener('wheel', e => {
-    const s = sel(); if (!s || S.show.lock) return;
+    const s = sel();
+    if (!realMode() && (!s || e.ctrlKey)) { e.preventDefault(); zoomAt(e.deltaY > 0 ? 1 / 1.15 : 1.15, e.clientX, e.clientY); return; }
+    if (!s || S.show.lock) return;
     e.preventDefault();
     if (!wheelT) snap();
     clearTimeout(wheelT); wheelT = setTimeout(() => wheelT = null, 400);
@@ -588,7 +626,7 @@ if (!PROJ) {
 }
 
 /* ---------- ações ---------- */
-function setTool(t) { tool = t; ui(); }
+function setTool(t) { tool = t; broadcast(); ui(); if (PROJ) toast({ grande: 'Estrela grande', pequena: 'Estrela pequena', mover: 'Selecionar' }[t]); }
 function rotSel(d) {
   const s = sel(), b = selBar();
   if (s) { snap(); s.rot = ((s.rot + d) % 360 + 360) % 360; changed(); }
@@ -724,16 +762,21 @@ $('f-clear').onclick = () => {
   snap(); S.stars = []; S.bars = []; selId = null; changed(); toast('Tudo apagado — Ctrl+Z desfaz');
 };
 $('toggle').onclick = () => togglePanel();
+$('z-in').onclick = () => zoomAt(1.25, (W - panelW()) / 2, H / 2);
+$('z-out').onclick = () => zoomAt(1 / 1.25, (W - panelW()) / 2, H / 2);
+$('z-fit').onclick = () => { fitCam(); draw(); ui(); };
+$('z-real').onclick = () => { cam = { x: S.view.x, y: S.view.y, z: 1, auto: false }; draw(); ui(); };
+$('calWarn').onclick = () => setCalib(true);
 $('project').onclick = () => { selId = null; togglePanel(true); fullscreen(true); changed(); toast('H mostra o painel'); };
 }
 
 function setCalib(on) {
   calibOn = on;
-  if (!proj) togglePanel(on);
+  if (!proj && !PROJ) togglePanel(on);
   changed();
   if (on) setTimeout(() => $('m-w').focus(), 50);
 }
-function togglePanel(force) { document.body.classList.toggle('hide', force); draw(); }
+function togglePanel(force) { document.body.classList.toggle('hide', force); draw(); ui(); }
 async function fullscreen(on) {
   try {
     if (on && !document.fullscreenElement) await document.documentElement.requestFullscreen();
@@ -745,7 +788,6 @@ addEventListener('keydown', e => {
   const tag = e.target.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA') { if (e.key === 'Escape') e.target.blur(); if (e.key === 'Enter' && calibOn) $('m-apply').click(); return; }
   const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
-  if (PROJ) { if (k === 'f') fullscreen(!document.fullscreenElement); return; }
   if (ctrl && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (ctrl && k === 'y') { e.preventDefault(); redo(); return; }
   if (ctrl) return;
@@ -764,7 +806,7 @@ addEventListener('keydown', e => {
   else if (k === 'b' && !S.show.lock) addBar();
   else if ((k === 'delete' || k === 'backspace') && !S.show.lock) delSel();
   else if (k === 'r' && !S.show.lock) rotSel(e.shiftKey ? -15 : 15);
-  else if (k === 'h') togglePanel();
+  else if (k === 'h' && !PROJ) togglePanel();
   else if (k === 'f') fullscreen(!document.fullscreenElement);
   else if (k === 'g') { S.show.grid = !S.show.grid; changed(); }
   else if (k === 'escape') { selId = null; if (calibOn) setCalib(false); else changed(); }

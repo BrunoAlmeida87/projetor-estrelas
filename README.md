@@ -21,8 +21,12 @@ Abra o `index.html` no navegador do computador ligado ao projetor (ou publique n
 
 1. No Windows, `Win + P` → **Estender**.
 2. Clique em *Abrir janela do projetor (2ª tela)*, arraste a janela nova para a tela do projetor e dê dois cliques (ou `F`) para tela cheia.
-3. Edite pelo painel no notebook; o projetor mostra só as estrelas e acompanha na hora.
+3. Edite pelo painel no notebook ou direto na janela do projetor (clique, arraste, `R`, `Del`, `1`/`2`/`3`); as duas janelas ficam sincronizadas.
 4. Calibre com a janela do projetor já em tela cheia.
+
+### Prévia e área projetada
+
+No notebook, o editor mostra o quadro inteiro reduzido (botões `−`/`+`, *Ver quadro inteiro*, *Tamanho real*, ou roda do mouse sem estrela selecionada). O retângulo amarelo é a parte da parede que o projetor mostra; arraste a borda dele para escolher outra parte. A projeção é sempre em tamanho real.
 
 O layout fica salvo no navegador e pode ser baixado/aberto como JSON.
 
