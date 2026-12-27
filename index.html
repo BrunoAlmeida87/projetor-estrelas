@@ -84,7 +84,7 @@ body.hide #zoomBar,body.hide #calWarn,body.proj #zoomBar,body.proj #calWarn,#zoo
       <button id="t-pequena" data-tool="pequena"><svg viewBox="-1 -1 2 2"><path fill="#e3cfa8" d=""/></svg>Pequena <kbd>2</kbd></button>
       <button id="t-mover" data-tool="mover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3l14 9-6 1-3 6z"/></svg>Selecionar <kbd>3</kbd></button>
     </div>
-    <p class="hint">Clique no quadro para colocar uma estrela. Arraste para mover. Roda do mouse gira a estrela selecionada; sem seleção, a roda dá zoom na prévia. Arrastar o fundo move a prévia. Arraste a borda amarela para escolher a parte da parede que o projetor mostra.</p>
+    <p class="hint">Clique no quadro para colocar uma estrela. Arraste para mover. Roda do mouse gira a estrela selecionada; sem seleção, a roda dá zoom na prévia. Arrastar o fundo move a prévia. </p>
   </section>
 
   <section id="sel" hidden>
@@ -150,18 +150,8 @@ body.hide #zoomBar,body.hide #calWarn,body.proj #zoomBar,body.proj #calWarn,#zoo
 
   <section>
     <h2>Quadro na parede</h2>
-    <div class="grid2">
-      <label>Largura (cm)<input type="number" id="b-w" step="1" min="1"></label>
-      <label>Altura (cm)<input type="number" id="b-h" step="1" min="1"></label>
-    </div>
-    <div class="row"><button id="b-fit">Quadro = área projetada</button></div>
-    <p class="hint">Se a parede for maior que a projeção, desloque a vista e mova o projetor por partes.</p>
-    <div class="grid2">
-      <label>Vista: início X (cm)<input type="number" id="v-x" step="5"></label>
-      <label>Vista: início Y (cm)<input type="number" id="v-y" step="5"></label>
-    </div>
-    <div class="row"><button id="v-zero">Zerar vista</button></div>
     <p class="stat" id="viewTxt"></p>
+    <p class="hint">O quadro é sempre a imagem inteira do projetor. Para mudar o tamanho na parede, use o zoom e a distância do próprio projetor e depois calibre de novo.</p>
   </section>
 
   <section>
@@ -216,7 +206,7 @@ body.hide #zoomBar,body.hide #calWarn,body.proj #zoomBar,body.proj #calWarn,#zoo
       <dt><kbd>B</kbd></dt><dd>Adiciona faixa de rodameio</dd>
       <dt><kbd>Del</kbd></dt><dd>Remove a selecionada</dd>
       <dt><kbd>R</kbd> / <kbd>⇧R</kbd></dt><dd>Gira 15° (roda do mouse: 5°)</dd>
-      <dt>Setas</dt><dd>Move 0,5 cm (⇧ 5 cm, Alt 0,1 cm); sem seleção, desloca a vista</dd>
+      <dt>Setas</dt><dd>Move 0,5 cm (⇧ 5 cm, Alt 0,1 cm)</dd>
       <dt><kbd>Ctrl Z</kbd> / <kbd>Ctrl Y</kbd></dt><dd>Desfazer / refazer</dd>
       <dt><kbd>H</kbd> <kbd>F</kbd> <kbd>G</kbd></dt><dd>Painel, tela cheia, grade</dd>
       <dt><kbd>Esc</kbd></dt><dd>Tira a seleção</dd>
@@ -322,7 +312,9 @@ const screenDims = () => proj ? { W: proj.W, H: proj.H, dpr: proj.dpr } : { W, H
 // modo real: 1 px da tela = o que vai para a parede (janela do projetor, ou esta tela com o painel escondido)
 const realMode = () => PROJ || document.body.classList.contains('hide');
 const panelW = () => document.body.classList.contains('hide') ? 0 : $('panel').offsetWidth;
-const areaCm = () => { const d = screenDims(); return { x: S.view.x, y: S.view.y, w: d.W / S.scale.x, h: d.H / S.scale.y }; };
+const areaCm = () => { const d = screenDims(); return { x: 0, y: 0, w: Math.floor(d.W / S.scale.x * 10) / 10, h: Math.floor(d.H / S.scale.y * 10) / 10 }; };
+// o quadro é sempre a imagem inteira do projetor, começando no canto superior esquerdo
+function syncBoard() { const a = areaCm(); S.board.w = a.w; S.board.h = a.h; S.view.x = 0; S.view.y = 0; }
 function fitCam() {
   const a = areaCm(), bx = Math.min(0, a.x), by = Math.min(0, a.y);
   const bw = Math.max(S.board.w, a.x + a.w) - bx, bh = Math.max(S.board.h, a.y + a.h) - by;
@@ -351,6 +343,7 @@ function resize() {
 
 /* ---------- desenho ---------- */
 function draw() {
+  syncBoard();
   const c = camNow(), sx = ex(), sy = ey();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
@@ -404,12 +397,9 @@ function draw() {
     }
   });
 
-  // área que o projetor mostra, na prévia do editor
   if (!realMode()) {
-    const a = areaCm();
-    ctx.strokeStyle = '#f2c879'; ctx.lineWidth = 2 * px; ctx.strokeRect(a.x, a.y, a.w, a.h);
     ctx.fillStyle = '#f2c879'; ctx.font = `${13 * px}px Outfit, sans-serif`;
-    ctx.fillText(`Área projetada${proj ? ' (janela do projetor)' : ''}: ${fmt(a.w)} × ${fmt(a.h)} cm — arraste a borda para mover`, a.x, a.y - 8 * px);
+    ctx.fillText(`Imagem do projetor${proj ? '' : ' (esta tela)'}: ${fmt(w)} × ${fmt(h)} cm${S.scale.calibrated ? '' : ' — ainda não calibrado'}`, 0, -8 * px);
   }
   if (calibOn && realMode()) drawCalib();
 }
@@ -452,12 +442,10 @@ function ui() {
   }
   setVal('nb-h', S.barNew.h); setVal('nb-y', S.barNew.y); $('nb-c').value = S.barNew.color;
   $('n-bars').textContent = S.bars.length ? `Faixas no quadro: ${S.bars.length}.` : '';
-  setVal('b-w', S.board.w); setVal('b-h', S.board.h);
-  setVal('v-x', round(S.view.x)); setVal('v-y', round(S.view.y));
   for (const k of ['border', 'grid', 'outline', 'num', 'lock', 'test']) $('o-' + k).checked = S.show[k];
   $('scaleTxt').textContent = `${fmt(S.scale.x)} × ${fmt(S.scale.y)} px/cm` + (S.scale.calibrated ? '' : ' (não calibrado)');
   const d = screenDims();
-  $('viewTxt').textContent = `Área projetada: ${fmt(d.W / S.scale.x)} × ${fmt(d.H / S.scale.y)} cm`;
+  $('viewTxt').textContent = `Imagem do projetor: ${fmt(S.board.w)} × ${fmt(S.board.h)} cm` + (S.scale.calibrated ? '' : ' (calibre para ficar certo)');
   $('dprWarn').hidden = !S.scale.calibrated || Math.abs(d.dpr - S.scale.dpr) < 0.01;
   const ps = $('projStatus');
   ps.textContent = proj ? `Projetor conectado: ${proj.W} × ${proj.H} px${proj.fs ? ', tela cheia' : ''}` : 'Projetor não conectado';
@@ -548,7 +536,7 @@ function hit(cx, cy) {
   return null;
 }
 function onAreaEdge(cx, cy) {
-  if (realMode()) return false;
+  return false;
   const a = areaCm(), tx = 8 / ex(), ty = 8 / ey();
   const inX = cx > a.x - tx && cx < a.x + a.w + tx, inY = cy > a.y - ty && cy < a.y + a.h + ty;
   return inX && inY && (Math.abs(cx - a.x) < tx || Math.abs(cx - a.x - a.w) < tx || Math.abs(cy - a.y) < ty || Math.abs(cy - a.y - a.h) < ty);
@@ -583,7 +571,7 @@ let drag = null, wheelT = null;
       selId = null;
       const c = camNow();
       drag = { mode: realMode() ? 'view' : 'pan', x: e.clientX, y: e.clientY, vx: S.view.x, vy: S.view.y, cx: c.x, cy: c.y, z: c.z };
-      if (drag.mode === 'view' && tool !== 'mover') drag = null;
+      if (drag.mode === 'view') drag = null;
     }
     changed();
   });
@@ -639,7 +627,7 @@ function delSel() {
 }
 function moveSel(dx, dy) { const o = sel() || selBar(); if (!o) return; snap(); o.x = round(o.x + dx); o.y = round(o.y + dy); changed(); }
 function addBar() {
-  snap();
+  snap(); syncBoard();
   const n = S.barNew, b = { id: uid(), x: 0, y: round(Math.min(n.y, Math.max(0, S.board.h - n.h))), w: S.board.w, h: n.h, color: n.color };
   S.bars.push(b); selId = b.id; changed(); toast('Faixa adicionada — arraste ou ajuste no painel');
 }
@@ -685,17 +673,6 @@ $('nb-y').addEventListener('change', () => { const v = parseFloat($('nb-y').valu
 $('nb-c').addEventListener('input', () => { S.barNew.color = $('nb-c').value; changed(); });
 $('nb-add').onclick = addBar;
 
-$('b-w').addEventListener('input', () => { const v = parseFloat($('b-w').value); if (v > 0) { S.board.w = v; changed(); } });
-$('b-h').addEventListener('input', () => { const v = parseFloat($('b-h').value); if (v > 0) { S.board.h = v; changed(); } });
-$('v-x').addEventListener('change', () => { const v = parseFloat($('v-x').value); if (isFinite(v)) { S.view.x = v; changed(); } });
-$('v-y').addEventListener('change', () => { const v = parseFloat($('v-y').value); if (isFinite(v)) { S.view.y = v; changed(); } });
-$('v-zero').onclick = () => { S.view.x = 0; S.view.y = 0; changed(); };
-$('b-fit').onclick = () => {
-  const d = screenDims();
-  S.view.x = 0; S.view.y = 0;
-  S.board.w = Math.floor(d.W / S.scale.x * 10) / 10; S.board.h = Math.floor(d.H / S.scale.y * 10) / 10;
-  changed(); toast('Quadro ajustado à área projetada');
-};
 for (const k of ['border', 'grid', 'outline', 'num', 'lock', 'test']) {
   $('o-' + k).addEventListener('change', () => { S.show[k] = $('o-' + k).checked; changed(); });
 }
@@ -708,12 +685,13 @@ $('m-apply').onclick = () => {
   if (!(mw > 0)) { toast('Informe a largura A medida em cm'); return; }
   S.scale.x = r.w / mw; S.scale.y = mh > 0 ? r.h / mh : S.scale.x;
   S.scale.dpr = screenDims().dpr; S.scale.calibrated = true;
-  setCalib(false); toast('Calibrado: as estrelas agora estão em tamanho real');
+  setCalib(false); syncBoard(); changed(); toast(`Calibrado: imagem de ${fmt(S.board.w)} × ${fmt(S.board.h)} cm, estrelas em tamanho real`);
 };
 
 $('r-go').onclick = () => {
   const ng = Math.max(0, parseInt($('r-g').value) || 0), np = Math.max(0, parseInt($('r-p').value) || 0);
   const md = Math.max(0, parseFloat($('r-d').value) || 0), mg = Math.max(0, parseFloat($('r-m').value) || 0);
+  syncBoard();
   const { w, h } = S.board;
   if (w - 2 * mg <= 0 || h - 2 * mg <= 0) { toast('Margem grande demais para o quadro'); return; }
   snap();
@@ -765,7 +743,7 @@ $('toggle').onclick = () => togglePanel();
 $('z-in').onclick = () => zoomAt(1.25, (W - panelW()) / 2, H / 2);
 $('z-out').onclick = () => zoomAt(1 / 1.25, (W - panelW()) / 2, H / 2);
 $('z-fit').onclick = () => { fitCam(); draw(); ui(); };
-$('z-real').onclick = () => { cam = { x: S.view.x, y: S.view.y, z: 1, auto: false }; draw(); ui(); };
+$('z-real').onclick = () => { cam = { x: 0, y: 0, z: 1, auto: false }; draw(); ui(); };
 $('calWarn').onclick = () => setCalib(true);
 $('project').onclick = () => { selId = null; togglePanel(true); fullscreen(true); changed(); toast('H mostra o painel'); };
 }
@@ -797,7 +775,6 @@ addEventListener('keydown', e => {
     e.preventDefault();
     const [dx, dy] = arrows[k];
     if ((sel() || selBar()) && !S.show.lock) moveSel(dx * step, dy * step);
-    else { S.view.x += dx * (e.shiftKey ? 20 : 5); S.view.y += dy * (e.shiftKey ? 20 : 5); changed(); }
     return;
   }
   if (k === '1') setTool('grande');

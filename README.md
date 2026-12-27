@@ -12,7 +12,7 @@ Abra o `index.html` no navegador do computador ligado ao projetor (ou publique n
 
 1. **Calibrar**: clique em *Calibrar escala*, entre em tela cheia, meça com trena a largura A e a altura B do retângulo branco projetado na parede e clique em *Aplicar*. Confira com o *quadrado de teste de 10 × 10 cm*.
 2. **Tamanho das estrelas**: meça um adesivo grande e um pequeno (largura de ponta a ponta) e informe em cm. Começa com 2 cm e 1 cm. Mudar no painel muda todas daquele tipo; selecionando uma estrela, dá para mudar só ela. O último tamanho usado fica salvo e vale para as próximas.
-3. **Quadro**: informe a largura e a altura da área da parede em cm, ou use *Quadro = área projetada*. Se a parede for maior que a projeção, use *Vista: início X/Y* para projetar uma parte de cada vez.
+3. **Quadro**: é sempre a imagem inteira do projetor, calculada sozinha pela calibração. Para mudar o tamanho na parede, use o zoom e a distância do projetor e calibre de novo.
 4. **Montar**: escolha a ferramenta (1 grande, 2 pequena, 3 selecionar), clique para adicionar, arraste para mover, roda do mouse ou `R` para girar, `Del` para remover. *Distribuir aleatoriamente* cria um céu inicial.
 5. **Faixas de rodameio**: *Adicionar faixa* (ou `B`) coloca uma faixa na largura do quadro; arraste para mover, puxe o canto para mudar o tamanho, ou digite posição, comprimento, altura e cor.
 6. **Projetar**: *Projetar em tela cheia* esconde o painel (`H` mostra de novo). Marque *Travar* para não mover nada sem querer enquanto cola.
@@ -24,9 +24,9 @@ Abra o `index.html` no navegador do computador ligado ao projetor (ou publique n
 3. Edite pelo painel no notebook ou direto na janela do projetor (clique, arraste, `R`, `Del`, `1`/`2`/`3`); as duas janelas ficam sincronizadas.
 4. Calibre com a janela do projetor já em tela cheia.
 
-### Prévia e área projetada
+### Prévia no notebook
 
-No notebook, o editor mostra o quadro inteiro reduzido (botões `−`/`+`, *Ver quadro inteiro*, *Tamanho real*, ou roda do mouse sem estrela selecionada). O retângulo amarelo é a parte da parede que o projetor mostra; arraste a borda dele para escolher outra parte. A projeção é sempre em tamanho real.
+No notebook, o editor mostra a imagem inteira reduzida (botões `−`/`+`, *Ver quadro inteiro*, *Tamanho real*, ou roda do mouse sem estrela selecionada). A projeção é sempre em tamanho real.
 
 O layout fica salvo no navegador e pode ser baixado/aberto como JSON.
 
