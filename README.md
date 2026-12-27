@@ -56,4 +56,11 @@ Papel de parede autocolante "Estrelinhas" (vinil fosco), rolo de 2,50 m x 50 cm.
 
 ## Tecnologia
 
-Site estático (HTML, CSS e JavaScript), sem servidor, para abrir direto no navegador ou publicar no GitHub Pages.
+Site estático (HTML, CSS e JavaScript puro), sem servidor e sem build, para abrir direto no navegador ou publicar no GitHub Pages.
+
+- `index.html`: estrutura da página.
+- `style.css`: aparência.
+- `app.js`: toda a lógica, em seções (constantes, estado, histórico, sincronização entre janelas, desenho, painel, ações, ponteiro, teclado).
+- `tests/run.js`: testes no navegador com Playwright (`node tests/run.js`).
+
+Os tipos de estrela (grande, média, pequena) ficam definidos num único lugar, na lista `TYPES` do `app.js`. O painel, os atalhos e a distribuição saem dessa lista. As duas janelas (editor e projetor) só trocam dados quando estão na mesma versão do site (`APP_VERSION`); se uma estiver desatualizada, aparece um aviso pedindo para recarregar com Ctrl + F5.
