@@ -11,10 +11,18 @@ Abrir o site no computador ligado ao projetor, apontar para a parede e montar o 
 Abra o `index.html` no navegador do computador ligado ao projetor (ou publique no GitHub Pages).
 
 1. **Calibrar**: clique em *Calibrar escala*, entre em tela cheia, meça com trena a largura A e a altura B do retângulo branco projetado na parede e clique em *Aplicar*. Confira com o *quadrado de teste de 10 × 10 cm*.
-2. **Tamanho das estrelas**: meça um adesivo grande e um pequeno (largura de ponta a ponta) e informe em cm. Começa com 2 cm e 1 cm.
+2. **Tamanho das estrelas**: meça um adesivo grande e um pequeno (largura de ponta a ponta) e informe em cm. Começa com 2 cm e 1 cm. Mudar no painel muda todas daquele tipo; selecionando uma estrela, dá para mudar só ela. O último tamanho usado fica salvo e vale para as próximas.
 3. **Quadro**: informe a largura e a altura da área da parede em cm, ou use *Quadro = área projetada*. Se a parede for maior que a projeção, use *Vista: início X/Y* para projetar uma parte de cada vez.
 4. **Montar**: escolha a ferramenta (1 grande, 2 pequena, 3 selecionar), clique para adicionar, arraste para mover, roda do mouse ou `R` para girar, `Del` para remover. *Distribuir aleatoriamente* cria um céu inicial.
-5. **Projetar**: *Projetar em tela cheia* esconde o painel (`H` mostra de novo). Marque *Travar* para não mover nada sem querer enquanto cola.
+5. **Faixas de rodameio**: *Adicionar faixa* (ou `B`) coloca uma faixa na largura do quadro; arraste para mover, puxe o canto para mudar o tamanho, ou digite posição, comprimento, altura e cor.
+6. **Projetar**: *Projetar em tela cheia* esconde o painel (`H` mostra de novo). Marque *Travar* para não mover nada sem querer enquanto cola.
+
+### Usando duas telas (recomendado)
+
+1. No Windows, `Win + P` → **Estender**.
+2. Clique em *Abrir janela do projetor (2ª tela)*, arraste a janela nova para a tela do projetor e dê dois cliques (ou `F`) para tela cheia.
+3. Edite pelo painel no notebook; o projetor mostra só as estrelas e acompanha na hora.
+4. Calibre com a janela do projetor já em tela cheia.
 
 O layout fica salvo no navegador e pode ser baixado/aberto como JSON.
 

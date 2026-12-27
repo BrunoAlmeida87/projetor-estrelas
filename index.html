@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Projetor de estrelas</title>
-<meta name="claude:search" content="Ferramenta para projetar na parede, com um projetor, estrelas adesivas em tamanho real e decidir onde colar cada uma. Adicione, arraste, gire e remova estrelas grandes e pequenas, ajuste o tamanho em centímetros, calibre a escala medindo um retângulo projetado e projete em tela cheia sobre fundo preto. Parecido com um editor de céu estrelado ou gabarito de decoração de parede.">
+<meta name="claude:search" content="Ferramenta para projetar na parede, com um projetor, estrelas adesivas em tamanho real e decidir onde colar cada uma. Adicione, arraste, gire e remova estrelas grandes e pequenas e faixas de rodameio, ajuste o tamanho em centímetros, calibre a escala medindo um retângulo projetado e projete em tela cheia ou numa janela separada na segunda tela, sobre fundo preto. Parecido com um editor de céu estrelado ou gabarito de decoração de parede.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -51,6 +51,13 @@ dl.keys dd{margin:0;color:var(--mute)}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1c2330;border:1px solid var(--line);padding:8px 14px;border-radius:8px;z-index:5;font-size:14px;opacity:0;pointer-events:none;transition:opacity .3s}
 #toast.show{opacity:1}
 #sel[hidden],#calibBox[hidden]{display:none}
+body.proj #panel,body.proj #toggle,body.proj #calibBox{display:none}
+body.proj:fullscreen canvas,body.proj.idle canvas{cursor:none}
+#projHint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 22px;max-width:520px;z-index:4;text-align:center}
+#projHint[hidden]{display:none}
+#projHint h2{font-size:20px}
+.pill{display:inline-block;font-size:12px;border-radius:99px;padding:2px 8px;background:#1c2330;color:var(--mute)}
+.pill.ok{background:#173322;color:#9be0b4}
 #calibBox{position:fixed;left:50%;top:50%;transform:translate(-50%,-30%);width:340px;max-width:70vw;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;z-index:4}
 </style>
 </head>
@@ -61,8 +68,10 @@ dl.keys dd{margin:0;color:var(--mute)}
 <aside id="panel">
   <h1>Projetor de <span>estrelas</span></h1>
   <p class="sub">Monte o céu em tamanho real, projete na parede e cole cada adesivo em cima da estrela projetada.</p>
-  <button class="main" id="project">Projetar em tela cheia</button>
-  <p class="hint">Na projeção: <kbd>H</kbd> mostra o painel, <kbd>F</kbd> sai da tela cheia. Você continua podendo arrastar as estrelas.</p>
+  <button class="main" id="openProj">Abrir janela do projetor (2ª tela)</button>
+  <p class="hint">Recomendado: o notebook mostra este painel e o projetor mostra só as estrelas. <span class="pill" id="projStatus">Projetor não conectado</span></p>
+  <div class="row"><button id="project" style="width:100%">Projetar nesta tela (tela cheia)</button></div>
+  <p class="hint">Nesta tela: <kbd>H</kbd> mostra/esconde o painel, <kbd>F</kbd> entra/sai da tela cheia.</p>
 
   <section>
     <h2>Ferramenta</h2>
@@ -79,12 +88,27 @@ dl.keys dd{margin:0;color:var(--mute)}
     <div class="grid2">
       <label>X a partir da esquerda (cm)<input type="number" id="s-x" step="0.5"></label>
       <label>Y a partir do topo (cm)<input type="number" id="s-y" step="0.5"></label>
+      <label>Tamanho desta (cm)<input type="number" id="s-z" step="0.1" min="0.2"></label>
       <label>Rotação (°)<input type="number" id="s-r" step="5"></label>
-      <label>Tipo<button id="s-type" style="width:100%;margin-top:2px">Grande</button></label>
     </div>
     <div class="row">
-      <button id="s-rl">↺ 15°</button><button id="s-rr">↻ 15°</button><button id="s-dup">Duplicar</button><button id="s-del" class="warn">Remover</button>
+      <button id="s-type">Trocar tipo</button><button id="s-rl">↺ 15°</button><button id="s-rr">↻ 15°</button><button id="s-dup">Duplicar</button><button id="s-del" class="warn">Remover</button>
     </div>
+  </section>
+
+  <section id="selBar" hidden>
+    <h2>Faixa selecionada</h2>
+    <div class="grid2">
+      <label>X a partir da esquerda (cm)<input type="number" id="f-x" step="0.5"></label>
+      <label>Y a partir do topo (cm)<input type="number" id="f-y" step="0.5"></label>
+      <label>Comprimento (cm)<input type="number" id="f-w" step="1" min="0.5"></label>
+      <label>Altura (cm)<input type="number" id="f-h" step="0.5" min="0.5"></label>
+    </div>
+    <div class="row">
+      <input type="color" id="f-c" aria-label="Cor da faixa">
+      <button id="f-full">Largura do quadro</button><button id="f-turn">Girar 90°</button><button id="f-dup">Duplicar</button><button id="f-del" class="warn">Remover</button>
+    </div>
+    <p class="hint">Arraste a faixa para mover. Arraste o quadradinho do canto inferior direito para mudar o tamanho.</p>
   </section>
 
   <section>
@@ -99,7 +123,17 @@ dl.keys dd{margin:0;color:var(--mute)}
       <label>Pequena: tamanho (cm)<input type="number" id="z-pequena" step="0.1" min="0.2"></label>
       <div class="stat">Na tela: <b id="n-pequena">0</b></div>
     </div>
-    <p class="hint">Tamanho = largura de ponta a ponta (das duas pontas laterais). Meça um adesivo com a régua e ajuste aqui. Estimativa inicial pela foto: 2 cm e 1 cm.</p>
+    <p class="hint">Tamanho = largura de ponta a ponta (das duas pontas laterais). Mudar aqui muda todas as estrelas daquele tipo. Para mudar só uma, selecione-a. O último tamanho usado fica salvo e vale para as próximas estrelas.</p>
+  </section>
+
+  <section>
+    <h2>Faixas de rodameio</h2>
+    <div class="grid2">
+      <label>Altura da faixa (cm)<input type="number" id="nb-h" step="0.5" min="0.5"></label>
+      <label>Distância do topo do quadro (cm)<input type="number" id="nb-y" step="1" min="0"></label>
+    </div>
+    <div class="row"><input type="color" id="nb-c" aria-label="Cor da nova faixa"><button id="nb-add" style="flex:1">Adicionar faixa <kbd>B</kbd></button></div>
+    <p class="hint">A faixa nova ocupa toda a largura do quadro. Depois de colocada, selecione para ajustar posição, tamanho e cor. <span id="n-bars"></span></p>
   </section>
 
   <section>
@@ -107,7 +141,7 @@ dl.keys dd{margin:0;color:var(--mute)}
     <button id="calib" style="width:100%">Calibrar escala</button>
     <p class="stat">Escala atual: <b id="scaleTxt"></b></p>
     <label class="chk"><input type="checkbox" id="o-test"> Mostrar quadrado de teste de 10 × 10 cm</label>
-    <div class="note" id="dprWarn" hidden>O zoom do navegador mudou desde a calibração. Volte o zoom para o mesmo valor (Ctrl + 0) ou calibre de novo.</div>
+    <div class="note" id="dprWarn" hidden>O zoom do navegador ou da tela mudou desde a calibração. Volte para o mesmo valor (Ctrl + 0) ou calibre de novo.</div>
   </section>
 
   <section>
@@ -136,13 +170,14 @@ dl.keys dd{margin:0;color:var(--mute)}
     </div>
     <label class="chk"><input type="checkbox" id="r-rep" checked> Substituir as estrelas atuais</label>
     <button id="r-go" style="width:100%">Distribuir</button>
+    <p class="hint">As estrelas não são colocadas em cima das faixas.</p>
   </section>
 
   <section>
     <h2>Exibição</h2>
     <label class="chk"><input type="checkbox" id="o-border"> Borda do quadro</label>
     <label class="chk"><input type="checkbox" id="o-grid"> Grade a cada 10 cm</label>
-    <label class="chk"><input type="checkbox" id="o-outline"> Só contorno das estrelas</label>
+    <label class="chk"><input type="checkbox" id="o-outline"> Só contorno das estrelas e faixas</label>
     <label class="chk"><input type="checkbox" id="o-num"> Numerar estrelas</label>
     <label class="chk"><input type="checkbox" id="o-lock"> Travar (não mover sem querer)</label>
   </section>
@@ -154,16 +189,27 @@ dl.keys dd{margin:0;color:var(--mute)}
       <button id="f-save">Baixar JSON</button>
       <button id="f-copy">Copiar JSON</button>
       <button id="f-load">Abrir JSON</button>
-      <button id="f-clear" class="warn">Apagar estrelas</button>
+      <button id="f-clear" class="warn">Apagar tudo</button>
     </div>
     <input type="file" id="file" accept=".json,application/json" hidden>
-    <p class="hint">O layout é salvo sozinho neste navegador.</p>
+    <p class="hint">O layout e os tamanhos são salvos sozinhos neste navegador.</p>
+  </section>
+
+  <section>
+    <h2>Duas telas (notebook + projetor)</h2>
+    <ol class="hint" style="padding-left:18px">
+      <li>No Windows, aperte <kbd>Win</kbd> + <kbd>P</kbd> e escolha <b>Estender</b> (não “Duplicar”).</li>
+      <li>Clique em “Abrir janela do projetor”, arraste a nova janela para a tela do projetor e dê dois cliques nela (ou <kbd>F</kbd>) para tela cheia.</li>
+      <li>Continue editando por aqui; o projetor acompanha na hora.</li>
+      <li>Calibre com a janela do projetor já em tela cheia.</li>
+    </ol>
   </section>
 
   <section>
     <h2>Atalhos</h2>
     <dl class="keys">
       <dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt><dd>Grande, pequena, selecionar</dd>
+      <dt><kbd>B</kbd></dt><dd>Adiciona faixa de rodameio</dd>
       <dt><kbd>Del</kbd></dt><dd>Remove a selecionada</dd>
       <dt><kbd>R</kbd> / <kbd>⇧R</kbd></dt><dd>Gira 15° (roda do mouse: 5°)</dd>
       <dt>Setas</dt><dd>Move 0,5 cm (⇧ 5 cm, Alt 0,1 cm); sem seleção, desloca a vista</dd>
@@ -175,7 +221,7 @@ dl.keys dd{margin:0;color:var(--mute)}
 </aside>
 <div id="calibBox" hidden>
   <h2>Calibração</h2>
-  <p class="hint">Meça na parede, com trena, a largura A e a altura B do retângulo branco. Use tela cheia e zoom do navegador em 100%.</p>
+  <p class="hint" id="calibHelp">Meça na parede, com trena, a largura A e a altura B do retângulo branco. Use tela cheia e zoom do navegador em 100%.</p>
   <div class="grid2">
     <label>Largura A (cm)<input type="number" id="m-w" step="0.1" min="1"></label>
     <label>Altura B (cm)<input type="number" id="m-h" step="0.1" min="1"></label>
@@ -183,14 +229,22 @@ dl.keys dd{margin:0;color:var(--mute)}
   <div class="row"><button id="m-apply" class="on">Aplicar</button><button id="m-cancel">Cancelar</button><button id="m-fs">Tela cheia</button></div>
   <p class="hint" id="calibPx"></p>
 </div>
+<div id="projHint" hidden>
+  <h2>Janela do projetor</h2>
+  <p>Arraste esta janela para a tela do projetor e dê <b>dois cliques</b> aqui (ou aperte <kbd>F</kbd>) para tela cheia.</p>
+  <p class="hint">Edite as estrelas pela janela principal, no notebook.</p>
+</div>
 <div id="toast"></div>
 
 <script>
 {
 const KEY = 'projetor-estrelas-v1';
 const CM_DEFAULT = 96 / 2.54; // px por cm até calibrar
+const PROJ = location.hash === '#projecao';
 const $ = id => document.getElementById(id);
 const cv = $('cv'), ctx = cv.getContext('2d');
+let chan = null;
+try { chan = new BroadcastChannel('projetor-estrelas'); } catch (e) {}
 
 const defaults = () => ({
   types: { grande: { size: 2, color: '#8fa3b5' }, pequena: { size: 1, color: '#e3cfa8' } },
@@ -198,32 +252,43 @@ const defaults = () => ({
   scale: { x: CM_DEFAULT, y: CM_DEFAULT, dpr: window.devicePixelRatio || 1, calibrated: false },
   view: { x: -2, y: -2 },
   show: { border: true, grid: false, outline: false, num: false, lock: false, test: false },
-  stars: []
+  barNew: { h: 7, y: 80, color: '#a9c4dc' },
+  stars: [],
+  bars: []
 });
 
-let S = defaults();
-try {
-  const saved = JSON.parse(localStorage.getItem(KEY));
-  if (saved) S = merge(defaults(), saved);
-} catch (e) {}
-
+const num = (v, d = 0) => isFinite(+v) ? +v : d;
 function merge(base, o) {
   if (!o || typeof o !== 'object') return base;
   for (const k of Object.keys(base)) {
     if (!(k in o)) continue;
-    if (k === 'stars') base.stars = Array.isArray(o.stars) ? o.stars.filter(s => s && isFinite(s.x) && isFinite(s.y)).map(s => ({ id: s.id || uid(), type: s.type === 'pequena' ? 'pequena' : 'grande', x: +s.x, y: +s.y, rot: +s.rot || 0 })) : [];
+    if (k === 'stars') base.stars = Array.isArray(o.stars) ? o.stars.filter(s => s && isFinite(s.x) && isFinite(s.y)).map(s => {
+      const type = s.type === 'pequena' ? 'pequena' : 'grande';
+      return { id: String(s.id || uid()), type, x: +s.x, y: +s.y, rot: num(s.rot), size: +s.size > 0 ? +s.size : base.types[type].size };
+    }) : [];
+    else if (k === 'bars') base.bars = Array.isArray(o.bars) ? o.bars.filter(b => b && isFinite(b.x) && isFinite(b.y) && b.w > 0 && b.h > 0).map(b => ({
+      id: String(b.id || uid()), x: +b.x, y: +b.y, w: +b.w, h: +b.h, color: /^#[0-9a-f]{6}$/i.test(b.color) ? b.color : '#a9c4dc'
+    })) : [];
     else if (base[k] && typeof base[k] === 'object') merge(base[k], o[k]);
     else base[k] = o[k];
   }
   return base;
 }
+function loadSaved() {
+  try { const saved = JSON.parse(localStorage.getItem(KEY)); if (saved) return merge(defaults(), saved); } catch (e) {}
+  return defaults();
+}
+let S = loadSaved();
 
 let tool = 'grande', selId = null, calibOn = false;
 let undoStack = [], redoStack = [];
 let W = 0, H = 0, dpr = 1;
+let proj = null;            // informações da janela do projetor conectada
+let fit = { z: 1, ox: 0, oy: 0 }; // prévia reduzida quando há janela do projetor
 
 function uid() { return Math.random().toString(36).slice(2, 9); }
 const sel = () => S.stars.find(s => s.id === selId);
+const selBar = () => S.bars.find(b => b.id === selId);
 
 /* ---------- forma da estrela ---------- */
 // raio externo R; largura de ponta a ponta = 2R·sen72°
@@ -241,24 +306,35 @@ document.querySelectorAll('.tools path[d=""]').forEach(el => {
   el.setAttribute('d', 'M' + starPts(0.95).map(p => p.map(n => n.toFixed(3)).join(' ')).join('L') + 'Z');
 });
 
-/* ---------- desenho ---------- */
+/* ---------- tela e escala ---------- */
+// dimensões da tela que vai para a parede (janela do projetor, se conectada)
+const screenDims = () => proj ? { W: proj.W, H: proj.H, dpr: proj.dpr } : { W, H, dpr };
+function computeFit() {
+  if (!proj || PROJ) { fit = { z: 1, ox: 0, oy: 0 }; return; }
+  const panelW = document.body.classList.contains('hide') ? 0 : $('panel').offsetWidth;
+  const aw = Math.max(100, W - panelW - 40), ah = Math.max(100, H - 60);
+  const z = Math.min(aw / proj.W, ah / proj.H, 1);
+  fit = { z, ox: 20 + (aw - proj.W * z) / 2, oy: 40 + (ah - proj.H * z) / 2 };
+}
+const ex = () => S.scale.x * fit.z, ey = () => S.scale.y * fit.z;
+const toCm = (px, py) => [(px - fit.ox) / ex() + S.view.x, (py - fit.oy) / ey() + S.view.y];
+
 function resize() {
   dpr = window.devicePixelRatio || 1;
   W = innerWidth; H = innerHeight;
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   cv.style.width = W + 'px'; cv.style.height = H + 'px';
-  $('dprWarn').hidden = !S.scale.calibrated || Math.abs(dpr - S.scale.dpr) < 0.01;
+  if (PROJ) { $('projHint').hidden = !!document.fullscreenElement; announce(); }
   draw(); ui();
 }
-const toPx = (x, y) => [(x - S.view.x) * S.scale.x, (y - S.view.y) * S.scale.y];
-const toCm = (px, py) => [px / S.scale.x + S.view.x, py / S.scale.y + S.view.y];
 
+/* ---------- desenho ---------- */
 function draw() {
-  const sx = S.scale.x, sy = S.scale.y;
+  computeFit();
+  const sx = ex(), sy = ey();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
-  // transformação: unidades em cm
-  ctx.setTransform(dpr * sx, 0, 0, dpr * sy, -S.view.x * sx * dpr, -S.view.y * sy * dpr);
+  ctx.setTransform(dpr * sx, 0, 0, dpr * sy, (fit.ox - S.view.x * sx) * dpr, (fit.oy - S.view.y * sy) * dpr);
   const px = 1 / sx; // 1 pixel em cm (aprox.)
   const { w, h } = S.board;
 
@@ -281,8 +357,18 @@ function draw() {
     ctx.fillText('10 × 10 cm', x0, y0 + 10 + 16 * px);
   }
 
+  for (const b of S.bars) {
+    if (S.show.outline) { ctx.strokeStyle = b.color; ctx.lineWidth = 1.5 * px; ctx.strokeRect(b.x, b.y, b.w, b.h); }
+    else { ctx.fillStyle = b.color; ctx.fillRect(b.x, b.y, b.w, b.h); }
+    if (b.id === selId) {
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5 * px; ctx.setLineDash([4 * px, 4 * px]);
+      ctx.strokeRect(b.x - 3 * px, b.y - 3 * px, b.w + 6 * px, b.h + 6 * px); ctx.setLineDash([]);
+      const hs = 10 * px; ctx.fillStyle = '#fff'; ctx.fillRect(b.x + b.w - hs / 2, b.y + b.h - hs / 2, hs, hs);
+    }
+  }
+
   S.stars.forEach((s, i) => {
-    const t = S.types[s.type], R = t.size / K;
+    const t = S.types[s.type], R = s.size / K;
     ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot * Math.PI / 180);
     ctx.beginPath(); starPts(R).forEach((p, j) => j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath();
     if (S.show.outline) { ctx.strokeStyle = t.color; ctx.lineWidth = 1.5 * px; ctx.stroke(); }
@@ -298,21 +384,29 @@ function draw() {
     }
   });
 
-  if (calibOn) drawCalib();
+  // contorno da área do projetor na prévia do notebook
+  if (proj && !PROJ) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.strokeStyle = '#f2c879'; ctx.lineWidth = 1.5;
+    ctx.strokeRect(fit.ox, fit.oy, proj.W * fit.z, proj.H * fit.z);
+    ctx.fillStyle = '#f2c879'; ctx.font = '13px Outfit, sans-serif';
+    ctx.fillText(`Área do projetor (prévia ${Math.round(fit.z * 100)}%)`, fit.ox, fit.oy - 8);
+  }
+  if (calibOn && (PROJ || !proj)) drawCalib();
 }
 function line(a, b, c, d) { ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke(); }
 
-function calibRect() {
-  const x = Math.round(W * 0.1), y = Math.round(H * 0.1);
-  return { x, y, w: W - 2 * x, h: H - 2 * y };
+function calibRectFor(w, h) {
+  const x = Math.round(w * 0.1), y = Math.round(h * 0.1);
+  return { x, y, w: w - 2 * x, h: h - 2 * y };
 }
+const calibRect = () => { const d = screenDims(); return calibRectFor(d.W, d.H); };
 function drawCalib() {
-  const r = calibRect();
+  const r = calibRectFor(W, H);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0, 0, W, H);
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeRect(r.x, r.y, r.w, r.h);
   ctx.lineWidth = 1;
-  // cruzes nos cantos
   [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]].forEach(([x, y]) => {
     line(x - 20, y, x + 20, y); line(x, y - 20, x, y + 20);
   });
@@ -326,153 +420,257 @@ function drawCalib() {
 
 /* ---------- interface ---------- */
 const fmt = n => (Math.round(n * 10) / 10).toLocaleString('pt-BR');
+const round = n => Math.round(n * 10) / 10;
+function setVal(id, v) { const el = $(id); if (document.activeElement !== el) el.value = v; }
 function ui() {
+  if (PROJ) return;
   for (const t of ['grande', 'pequena', 'mover']) $('t-' + t).classList.toggle('on', tool === t);
   for (const t of ['grande', 'pequena']) {
     setVal('z-' + t, S.types[t].size); $('c-' + t).value = S.types[t].color;
     $('n-' + t).textContent = S.stars.filter(s => s.type === t).length;
   }
+  setVal('nb-h', S.barNew.h); setVal('nb-y', S.barNew.y); $('nb-c').value = S.barNew.color;
+  $('n-bars').textContent = S.bars.length ? `Faixas no quadro: ${S.bars.length}.` : '';
   setVal('b-w', S.board.w); setVal('b-h', S.board.h);
   setVal('v-x', round(S.view.x)); setVal('v-y', round(S.view.y));
   for (const k of ['border', 'grid', 'outline', 'num', 'lock', 'test']) $('o-' + k).checked = S.show[k];
   $('scaleTxt').textContent = `${fmt(S.scale.x)} × ${fmt(S.scale.y)} px/cm` + (S.scale.calibrated ? '' : ' (não calibrado)');
-  const [vw, vh] = [W / S.scale.x, H / S.scale.y];
-  $('viewTxt').textContent = `Área projetada: ${fmt(vw)} × ${fmt(vh)} cm`;
-  const s = sel();
-  $('sel').hidden = !s;
-  if (s) {
-    setVal('s-x', round(s.x)); setVal('s-y', round(s.y)); setVal('s-r', Math.round(s.rot));
-    $('s-type').textContent = s.type === 'grande' ? 'Grande' : 'Pequena';
-  }
+  const d = screenDims();
+  $('viewTxt').textContent = `Área projetada: ${fmt(d.W / S.scale.x)} × ${fmt(d.H / S.scale.y)} cm`;
+  $('dprWarn').hidden = !S.scale.calibrated || Math.abs(d.dpr - S.scale.dpr) < 0.01;
+  const ps = $('projStatus');
+  ps.textContent = proj ? `Projetor conectado: ${proj.W} × ${proj.H} px${proj.fs ? ', tela cheia' : ''}` : 'Projetor não conectado';
+  ps.classList.toggle('ok', !!proj);
+  const s = sel(), b = selBar();
+  $('sel').hidden = !s; $('selBar').hidden = !b;
+  if (s) { setVal('s-x', round(s.x)); setVal('s-y', round(s.y)); setVal('s-z', s.size); setVal('s-r', Math.round(s.rot)); }
+  if (b) { setVal('f-x', round(b.x)); setVal('f-y', round(b.y)); setVal('f-w', round(b.w)); setVal('f-h', round(b.h)); $('f-c').value = b.color; }
   const r = calibRect();
-  $('calibPx').textContent = `Retângulo: ${r.w} × ${r.h} px`;
-    $('calibBox').hidden = !calibOn;
+  $('calibPx').textContent = `Retângulo: ${r.w} × ${r.h} px` + (proj ? ' (na janela do projetor)' : '');
+  $('calibHelp').textContent = proj
+    ? 'O retângulo branco aparece na janela do projetor. Deixe ela em tela cheia, meça na parede a largura A e a altura B e digite aqui.'
+    : 'Meça na parede, com trena, a largura A e a altura B do retângulo branco. Use tela cheia e zoom do navegador em 100%.';
+  $('calibBox').hidden = !calibOn;
   $('undo').disabled = !undoStack.length; $('redo').disabled = !redoStack.length;
 }
-const round = n => Math.round(n * 10) / 10;
-function setVal(id, v) { const el = $(id); if (document.activeElement !== el) el.value = v; }
 
 let saveT;
+function save() { clearTimeout(saveT); saveT = null; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 function changed() {
-  clearTimeout(saveT);
-  saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }, 250);
+  clearTimeout(saveT); saveT = setTimeout(save, 250);
+  broadcast();
   draw(); ui();
 }
-function snap() {
-  undoStack.push(JSON.stringify(S.stars)); if (undoStack.length > 200) undoStack.shift();
-  redoStack = [];
-}
-function undo() { if (!undoStack.length) return; redoStack.push(JSON.stringify(S.stars)); S.stars = JSON.parse(undoStack.pop()); if (!sel()) selId = null; changed(); }
-function redo() { if (!redoStack.length) return; undoStack.push(JSON.stringify(S.stars)); S.stars = JSON.parse(redoStack.pop()); if (!sel()) selId = null; changed(); }
+addEventListener('pagehide', () => { if (!PROJ && saveT) save(); if (PROJ) post({ type: 'bye' }); });
+document.addEventListener('visibilitychange', () => { if (!PROJ && document.hidden && saveT) save(); });
+
+const snapData = () => JSON.stringify({ stars: S.stars, bars: S.bars });
+function restore(j) { const o = JSON.parse(j); S.stars = o.stars; S.bars = o.bars; if (!sel() && !selBar()) selId = null; }
+function snap() { undoStack.push(snapData()); if (undoStack.length > 200) undoStack.shift(); redoStack = []; }
+function undo() { if (!undoStack.length) return; redoStack.push(snapData()); restore(undoStack.pop()); changed(); }
+function redo() { if (!redoStack.length) return; undoStack.push(snapData()); restore(redoStack.pop()); changed(); }
 
 let toastT;
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2200); }
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); }
+
+/* ---------- comunicação com a janela do projetor ---------- */
+function post(m) { try { chan && chan.postMessage(m); } catch (e) {} }
+function broadcast() { if (!PROJ) post({ type: 'state', S, selId, calibOn }); }
+function announce() { post({ type: 'screen', W, H, dpr, fs: !!document.fullscreenElement }); }
+if (chan) chan.onmessage = ({ data: m }) => {
+  if (!m) return;
+  if (PROJ) {
+    if (m.type === 'state') { S = merge(defaults(), m.S); selId = m.selId; calibOn = m.calibOn; draw(); }
+    if (m.type === 'ping') announce();
+  } else {
+    if (m.type === 'screen') {
+      const first = !proj;
+      proj = { W: m.W, H: m.H, dpr: m.dpr, fs: m.fs, t: Date.now() };
+      if (first) { broadcast(); toast('Janela do projetor conectada'); }
+      draw(); ui();
+    }
+    if (m.type === 'bye') { proj = null; draw(); ui(); }
+  }
+};
+if (PROJ) {
+  document.body.classList.add('proj');
+  setInterval(announce, 2000);
+  cv.addEventListener('dblclick', () => fullscreen(!document.fullscreenElement));
+  $('projHint').addEventListener('dblclick', () => fullscreen(true));
+  let idleT; addEventListener('pointermove', () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 2500); });
+  addEventListener('storage', e => { if (e.key === KEY) { S = loadSaved(); draw(); } });
+} else {
+  setInterval(() => { if (proj && Date.now() - proj.t > 6000) { proj = null; draw(); ui(); } }, 2000);
+  post({ type: 'ping' });
+}
+let projWin = null;
+$('openProj').onclick = () => {
+  if (!chan) { toast('Este navegador não permite a janela separada; use “Projetar nesta tela”'); return; }
+  const url = location.href.split('#')[0] + '#projecao';
+  try { projWin = window.open(url, 'projetor-estrelas-tela', 'popup,width=960,height=600'); } catch (e) { projWin = null; }
+  if (!projWin) { toast('O navegador bloqueou a janela. Permita pop-ups para este site.'); return; }
+  try { projWin.focus(); } catch (e) {}
+};
 
 /* ---------- ponteiro ---------- */
 function hit(cx, cy) {
-  const tol = 8 / S.scale.x;
+  const tol = 8 / ex();
   for (let i = S.stars.length - 1; i >= 0; i--) {
-    const s = S.stars[i], R = S.types[s.type].size / K;
-    if (Math.hypot(s.x - cx, s.y - cy) <= R + tol) return s;
+    const s = S.stars[i];
+    if (Math.hypot(s.x - cx, s.y - cy) <= s.size / K + tol) return { kind: 'star', o: s };
+  }
+  for (let i = S.bars.length - 1; i >= 0; i--) {
+    const b = S.bars[i];
+    if (cx >= b.x - tol && cx <= b.x + b.w + tol && cy >= b.y - tol && cy <= b.y + b.h + tol) return { kind: 'bar', o: b };
   }
   return null;
 }
+function onHandle(cx, cy) {
+  const b = selBar(); if (!b) return null;
+  const tol = 10 / ex();
+  return Math.abs(cx - (b.x + b.w)) <= tol && Math.abs(cy - (b.y + b.h)) <= tol ? b : null;
+}
 let drag = null, wheelT = null;
-cv.addEventListener('pointerdown', e => {
-  if (calibOn) return;
-  cv.setPointerCapture(e.pointerId);
-  const [cx, cy] = toCm(e.clientX, e.clientY);
-  const pan = e.button === 1 || e.button === 2;
-  const s = pan ? null : hit(cx, cy);
-  if (s) {
-    selId = s.id;
-    if (!S.show.lock) { drag = { mode: 'star', s, dx: s.x - cx, dy: s.y - cy, moved: false }; }
-  } else if (!pan && (tool === 'grande' || tool === 'pequena') && !S.show.lock) {
-    snap();
-    const n = { id: uid(), type: tool, x: round(cx), y: round(cy), rot: 0 };
-    S.stars.push(n); selId = n.id;
-    drag = { mode: 'star', s: n, dx: n.x - cx, dy: n.y - cy, moved: true, fresh: true };
-  } else {
-    selId = null;
-    drag = { mode: 'pan', x: e.clientX, y: e.clientY, vx: S.view.x, vy: S.view.y };
-  }
-  changed();
-});
-cv.addEventListener('pointermove', e => {
-  if (!drag) { cv.style.cursor = !calibOn && hit(...toCm(e.clientX, e.clientY)) ? 'grab' : (tool === 'mover' ? 'default' : 'crosshair'); return; }
-  if (drag.mode === 'star') {
+if (!PROJ) {
+  cv.addEventListener('pointerdown', e => {
+    if (calibOn) return;
+    cv.setPointerCapture(e.pointerId);
     const [cx, cy] = toCm(e.clientX, e.clientY);
-    if (!drag.moved) { snap(); drag.moved = true; }
-    drag.s.x = round(cx + drag.dx); drag.s.y = round(cy + drag.dy);
-    cv.style.cursor = 'grabbing';
-  } else {
-    S.view.x = drag.vx - (e.clientX - drag.x) / S.scale.x;
-    S.view.y = drag.vy - (e.clientY - drag.y) / S.scale.y;
-  }
-  draw(); ui();
-});
-const end = () => { if (drag) { drag = null; changed(); } };
-cv.addEventListener('pointerup', end);
-cv.addEventListener('pointercancel', end);
-cv.addEventListener('contextmenu', e => e.preventDefault());
-cv.addEventListener('wheel', e => {
-  const s = sel(); if (!s || S.show.lock) return;
-  e.preventDefault();
-  if (!wheelT) snap();
-  clearTimeout(wheelT); wheelT = setTimeout(() => wheelT = null, 400);
-  s.rot = ((s.rot + (e.deltaY > 0 ? 5 : -5)) % 360 + 360) % 360;
-  changed();
-}, { passive: false });
-
+    const pan = e.button === 1 || e.button === 2;
+    const hb = !pan && !S.show.lock && onHandle(cx, cy);
+    const h = pan || hb ? null : hit(cx, cy);
+    if (hb) {
+      drag = { mode: 'resize', o: hb, moved: false };
+    } else if (h) {
+      selId = h.o.id;
+      if (!S.show.lock) drag = { mode: 'move', o: h.o, dx: h.o.x - cx, dy: h.o.y - cy, moved: false };
+    } else if (!pan && (tool === 'grande' || tool === 'pequena') && !S.show.lock) {
+      snap();
+      const n = { id: uid(), type: tool, x: round(cx), y: round(cy), rot: 0, size: S.types[tool].size };
+      S.stars.push(n); selId = n.id;
+      drag = { mode: 'move', o: n, dx: n.x - cx, dy: n.y - cy, moved: true };
+    } else {
+      selId = null;
+      drag = { mode: 'pan', x: e.clientX, y: e.clientY, vx: S.view.x, vy: S.view.y };
+    }
+    changed();
+  });
+  cv.addEventListener('pointermove', e => {
+    const [cx, cy] = toCm(e.clientX, e.clientY);
+    if (!drag) {
+      cv.style.cursor = calibOn ? 'default' : onHandle(cx, cy) ? 'nwse-resize' : hit(cx, cy) ? 'grab' : (tool === 'mover' ? 'default' : 'crosshair');
+      return;
+    }
+    if (drag.mode !== 'pan' && !drag.moved) { snap(); drag.moved = true; }
+    if (drag.mode === 'move') {
+      drag.o.x = round(cx + drag.dx); drag.o.y = round(cy + drag.dy);
+      cv.style.cursor = 'grabbing';
+    } else if (drag.mode === 'resize') {
+      drag.o.w = Math.max(0.5, round(cx - drag.o.x)); drag.o.h = Math.max(0.5, round(cy - drag.o.y));
+    } else {
+      S.view.x = drag.vx - (e.clientX - drag.x) / ex();
+      S.view.y = drag.vy - (e.clientY - drag.y) / ey();
+    }
+    broadcast(); draw(); ui();
+  });
+  const end = () => { if (drag) { drag = null; changed(); } };
+  cv.addEventListener('pointerup', end);
+  cv.addEventListener('pointercancel', end);
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  cv.addEventListener('wheel', e => {
+    const s = sel(); if (!s || S.show.lock) return;
+    e.preventDefault();
+    if (!wheelT) snap();
+    clearTimeout(wheelT); wheelT = setTimeout(() => wheelT = null, 400);
+    s.rot = ((s.rot + (e.deltaY > 0 ? 5 : -5)) % 360 + 360) % 360;
+    changed();
+  }, { passive: false });
+}
 
 /* ---------- ações ---------- */
 function setTool(t) { tool = t; ui(); }
-function rotSel(d) { const s = sel(); if (!s) return; snap(); s.rot = ((s.rot + d) % 360 + 360) % 360; changed(); }
-function delSel() { const s = sel(); if (!s) return; snap(); S.stars = S.stars.filter(x => x !== s); selId = null; changed(); }
-function moveSel(dx, dy) { const s = sel(); if (!s) return; snap(); s.x = round(s.x + dx); s.y = round(s.y + dy); changed(); }
+function rotSel(d) {
+  const s = sel(), b = selBar();
+  if (s) { snap(); s.rot = ((s.rot + d) % 360 + 360) % 360; changed(); }
+  else if (b && Math.abs(d) >= 90) turnBar(b);
+}
+function turnBar(b) { snap(); const cx = b.x + b.w / 2, cy = b.y + b.h / 2; [b.w, b.h] = [b.h, b.w]; b.x = round(cx - b.w / 2); b.y = round(cy - b.h / 2); changed(); }
+function delSel() {
+  if (!sel() && !selBar()) return;
+  snap(); S.stars = S.stars.filter(x => x.id !== selId); S.bars = S.bars.filter(x => x.id !== selId); selId = null; changed();
+}
+function moveSel(dx, dy) { const o = sel() || selBar(); if (!o) return; snap(); o.x = round(o.x + dx); o.y = round(o.y + dy); changed(); }
+function addBar() {
+  snap();
+  const n = S.barNew, b = { id: uid(), x: 0, y: round(Math.min(n.y, Math.max(0, S.board.h - n.h))), w: S.board.w, h: n.h, color: n.color };
+  S.bars.push(b); selId = b.id; changed(); toast('Faixa adicionada — arraste ou ajuste no painel');
+}
 
+if (!PROJ) {
 document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
 $('s-rl').onclick = () => rotSel(-15);
 $('s-rr').onclick = () => rotSel(15);
 $('s-del').onclick = delSel;
-$('s-dup').onclick = () => { const s = sel(); if (!s) return; snap(); const n = { ...s, id: uid(), x: round(s.x + S.types[s.type].size * 1.5) }; S.stars.push(n); selId = n.id; changed(); };
-$('s-type').onclick = () => { const s = sel(); if (!s) return; snap(); s.type = s.type === 'grande' ? 'pequena' : 'grande'; changed(); };
+$('s-dup').onclick = () => { const s = sel(); if (!s) return; snap(); const n = { ...s, id: uid(), x: round(s.x + s.size * 1.5) }; S.stars.push(n); selId = n.id; changed(); };
+$('s-type').onclick = () => { const s = sel(); if (!s) return; snap(); s.type = s.type === 'grande' ? 'pequena' : 'grande'; s.size = S.types[s.type].size; changed(); };
 for (const [id, k] of [['s-x', 'x'], ['s-y', 'y'], ['s-r', 'rot']]) {
   $(id).addEventListener('change', () => { const s = sel(), v = parseFloat($(id).value); if (!s || !isFinite(v)) return; snap(); s[k] = v; changed(); });
 }
+// tamanho de uma estrela: muda só ela e vira o tamanho das próximas daquele tipo
+$('s-z').addEventListener('change', () => {
+  const s = sel(), v = parseFloat($('s-z').value); if (!s || !(v > 0)) return;
+  snap(); s.size = v; S.types[s.type].size = v; changed();
+});
 for (const t of ['grande', 'pequena']) {
-  $('z-' + t).addEventListener('input', () => { const v = parseFloat($('z-' + t).value); if (v > 0) { S.types[t].size = v; changed(); } });
+  let snapped = false;
+  $('z-' + t).addEventListener('input', () => {
+    const v = parseFloat($('z-' + t).value); if (!(v > 0)) return;
+    if (!snapped) { snap(); snapped = true; }
+    S.types[t].size = v; S.stars.forEach(s => { if (s.type === t) s.size = v; }); changed();
+  });
+  $('z-' + t).addEventListener('change', () => { snapped = false; });
   $('c-' + t).addEventListener('input', () => { S.types[t].color = $('c-' + t).value; changed(); });
 }
+for (const [id, k, min] of [['f-x', 'x'], ['f-y', 'y'], ['f-w', 'w', 0.5], ['f-h', 'h', 0.5]]) {
+  $(id).addEventListener('change', () => {
+    const b = selBar(), v = parseFloat($(id).value); if (!b || !isFinite(v) || (min && v < min)) return;
+    snap(); b[k] = v; if (k === 'h') S.barNew.h = v; changed();
+  });
+}
+$('f-c').addEventListener('input', () => { const b = selBar(); if (!b) return; b.color = S.barNew.color = $('f-c').value; changed(); });
+$('f-full').onclick = () => { const b = selBar(); if (!b) return; snap(); b.x = 0; b.w = S.board.w; changed(); };
+$('f-turn').onclick = () => { const b = selBar(); if (b) turnBar(b); };
+$('f-del').onclick = delSel;
+$('f-dup').onclick = () => { const b = selBar(); if (!b) return; snap(); const n = { ...b, id: uid(), y: round(b.y + b.h + 5) }; S.bars.push(n); selId = n.id; changed(); };
+$('nb-h').addEventListener('change', () => { const v = parseFloat($('nb-h').value); if (v > 0) { S.barNew.h = v; changed(); } });
+$('nb-y').addEventListener('change', () => { const v = parseFloat($('nb-y').value); if (v >= 0) { S.barNew.y = v; changed(); } });
+$('nb-c').addEventListener('input', () => { S.barNew.color = $('nb-c').value; changed(); });
+$('nb-add').onclick = addBar;
+
 $('b-w').addEventListener('input', () => { const v = parseFloat($('b-w').value); if (v > 0) { S.board.w = v; changed(); } });
 $('b-h').addEventListener('input', () => { const v = parseFloat($('b-h').value); if (v > 0) { S.board.h = v; changed(); } });
 $('v-x').addEventListener('change', () => { const v = parseFloat($('v-x').value); if (isFinite(v)) { S.view.x = v; changed(); } });
 $('v-y').addEventListener('change', () => { const v = parseFloat($('v-y').value); if (isFinite(v)) { S.view.y = v; changed(); } });
 $('v-zero').onclick = () => { S.view.x = 0; S.view.y = 0; changed(); };
 $('b-fit').onclick = () => {
+  const d = screenDims();
   S.view.x = 0; S.view.y = 0;
-  S.board.w = Math.floor(W / S.scale.x * 10) / 10; S.board.h = Math.floor(H / S.scale.y * 10) / 10;
+  S.board.w = Math.floor(d.W / S.scale.x * 10) / 10; S.board.h = Math.floor(d.H / S.scale.y * 10) / 10;
   changed(); toast('Quadro ajustado à área projetada');
 };
 for (const k of ['border', 'grid', 'outline', 'num', 'lock', 'test']) {
   $('o-' + k).addEventListener('change', () => { S.show[k] = $('o-' + k).checked; changed(); });
 }
 
-function setCalib(on) {
-  calibOn = on; togglePanel(on ? true : false); draw(); ui();
-  if (on) setTimeout(() => $('m-w').focus(), 50);
-}
 $('calib').onclick = () => setCalib(!calibOn);
 $('m-cancel').onclick = () => setCalib(false);
-$('m-fs').onclick = () => fullscreen(!document.fullscreenElement);
+$('m-fs').onclick = () => { if (proj) toast('Dê dois cliques na janela do projetor para tela cheia'); else fullscreen(!document.fullscreenElement); };
 $('m-apply').onclick = () => {
   const mw = parseFloat($('m-w').value), mh = parseFloat($('m-h').value), r = calibRect();
   if (!(mw > 0)) { toast('Informe a largura A medida em cm'); return; }
-  // mantém fixo o ponto da parede no canto superior esquerdo da tela
   S.scale.x = r.w / mw; S.scale.y = mh > 0 ? r.h / mh : S.scale.x;
-  S.scale.dpr = dpr; S.scale.calibrated = true;
-  $('dprWarn').hidden = true; setCalib(false);
-  changed(); toast('Calibrado: as estrelas agora estão em tamanho real');
+  S.scale.dpr = screenDims().dpr; S.scale.calibrated = true;
+  setCalib(false); toast('Calibrado: as estrelas agora estão em tamanho real');
 };
 
 $('r-go').onclick = () => {
@@ -481,15 +679,16 @@ $('r-go').onclick = () => {
   const { w, h } = S.board;
   if (w - 2 * mg <= 0 || h - 2 * mg <= 0) { toast('Margem grande demais para o quadro'); return; }
   snap();
-  const keep = $('r-rep').checked ? [] : S.stars.slice();
-  const pts = keep.slice(), types = [...Array(ng).fill('grande'), ...Array(np).fill('pequena')];
+  const pts = $('r-rep').checked ? [] : S.stars.slice(), types = [...Array(ng).fill('grande'), ...Array(np).fill('pequena')];
+  const onBar = (x, y, r) => S.bars.some(b => x > b.x - r && x < b.x + b.w + r && y > b.y - r && y < b.y + b.h + r);
   let fail = 0;
   for (const type of types) {
+    const size = S.types[type].size, r = size / K + 0.5;
     let ok = null;
     for (let tries = 0; tries < 400 && !ok; tries++) {
       const x = mg + Math.random() * (w - 2 * mg), y = mg + Math.random() * (h - 2 * mg);
       const d = tries < 300 ? md : md * (1 - (tries - 300) / 100); // relaxa aos poucos
-      if (pts.every(p => Math.hypot(p.x - x, p.y - y) >= d)) ok = { id: uid(), type, x: round(x), y: round(y), rot: Math.round(Math.random() * 72) };
+      if (!onBar(x, y, r) && pts.every(p => Math.hypot(p.x - x, p.y - y) >= d)) ok = { id: uid(), type, x: round(x), y: round(y), rot: Math.round(Math.random() * 72), size };
     }
     if (ok) pts.push(ok); else fail++;
   }
@@ -498,7 +697,7 @@ $('r-go').onclick = () => {
 };
 
 $('undo').onclick = undo; $('redo').onclick = redo;
-const layoutJSON = () => JSON.stringify({ app: 'projetor-estrelas', version: 1, ...S }, null, 1);
+const layoutJSON = () => JSON.stringify({ app: 'projetor-estrelas', version: 2, ...S }, null, 1);
 $('f-save').onclick = () => {
   try {
     const a = document.createElement('a');
@@ -521,24 +720,32 @@ $('file').onchange = async () => {
   $('file').value = '';
 };
 $('f-clear').onclick = () => {
-  if (!S.stars.length) return;
-  snap(); S.stars = []; selId = null; changed(); toast('Estrelas apagadas — Ctrl+Z desfaz');
+  if (!S.stars.length && !S.bars.length) return;
+  snap(); S.stars = []; S.bars = []; selId = null; changed(); toast('Tudo apagado — Ctrl+Z desfaz');
 };
-
-function togglePanel(force) { document.body.classList.toggle('hide', force); }
 $('toggle').onclick = () => togglePanel();
+$('project').onclick = () => { selId = null; togglePanel(true); fullscreen(true); changed(); toast('H mostra o painel'); };
+}
+
+function setCalib(on) {
+  calibOn = on;
+  if (!proj) togglePanel(on);
+  changed();
+  if (on) setTimeout(() => $('m-w').focus(), 50);
+}
+function togglePanel(force) { document.body.classList.toggle('hide', force); draw(); }
 async function fullscreen(on) {
   try {
     if (on && !document.fullscreenElement) await document.documentElement.requestFullscreen();
     else if (!on && document.fullscreenElement) await document.exitFullscreen();
   } catch (e) { toast('Tela cheia bloqueada aqui; use F11 no navegador'); }
 }
-$('project').onclick = () => { selId = null; togglePanel(true); fullscreen(true); changed(); toast('H mostra o painel'); };
 
 addEventListener('keydown', e => {
   const tag = e.target.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA') { if (e.key === 'Escape') e.target.blur(); if (e.key === 'Enter' && calibOn) $('m-apply').click(); return; }
   const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
+  if (PROJ) { if (k === 'f') fullscreen(!document.fullscreenElement); return; }
   if (ctrl && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (ctrl && k === 'y') { e.preventDefault(); redo(); return; }
   if (ctrl) return;
@@ -547,26 +754,28 @@ addEventListener('keydown', e => {
   if (arrows[k]) {
     e.preventDefault();
     const [dx, dy] = arrows[k];
-    if (sel() && !S.show.lock) moveSel(dx * step, dy * step);
+    if ((sel() || selBar()) && !S.show.lock) moveSel(dx * step, dy * step);
     else { S.view.x += dx * (e.shiftKey ? 20 : 5); S.view.y += dy * (e.shiftKey ? 20 : 5); changed(); }
     return;
   }
   if (k === '1') setTool('grande');
   else if (k === '2') setTool('pequena');
   else if (k === '3') setTool('mover');
+  else if (k === 'b' && !S.show.lock) addBar();
   else if ((k === 'delete' || k === 'backspace') && !S.show.lock) delSel();
   else if (k === 'r' && !S.show.lock) rotSel(e.shiftKey ? -15 : 15);
   else if (k === 'h') togglePanel();
   else if (k === 'f') fullscreen(!document.fullscreenElement);
   else if (k === 'g') { S.show.grid = !S.show.grid; changed(); }
-  else if (k === 'escape') { selId = null; if (calibOn) setCalib(false); changed(); }
+  else if (k === 'escape') { selId = null; if (calibOn) setCalib(false); else changed(); }
 });
 
 addEventListener('resize', resize);
 document.addEventListener('fullscreenchange', resize);
 if (document.fonts) document.fonts.ready.then(draw);
 resize();
-if (!S.scale.calibrated) toast('Comece pela calibração para ver o tamanho real');
+if (PROJ) announce();
+else if (!S.scale.calibrated) toast('Comece pela calibração para ver o tamanho real');
 }
 </script>
 </body>
