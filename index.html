@@ -171,6 +171,12 @@ body.hide #zoomBar,body.hide #calWarn,body.proj #zoomBar,body.proj #calWarn,#zoo
       <label>Distância mínima (cm)<input type="number" id="r-d" min="0" step="0.5" value="6"></label>
       <label>Margem da borda (cm)<input type="number" id="r-m" min="0" step="0.5" value="3"></label>
     </div>
+    <label>Rotação das estrelas
+      <select id="r-rot" style="width:100%;font:inherit;font-size:16px;background:#0a0d12;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 8px;margin-top:2px">
+        <option value="none">Sem rotação (todas retas)</option>
+        <option value="random">Rotação aleatória</option>
+      </select></label>
+    <label class="chk"><input type="checkbox" id="r-even" checked> Distribuição homogênea (espalhar por igual e misturar os tamanhos)</label>
     <label class="chk"><input type="checkbox" id="r-rep" checked> Substituir as estrelas atuais</label>
     <button id="r-go" style="width:100%">Distribuir</button>
     <p class="hint">As estrelas não são colocadas em cima das faixas.</p>
@@ -742,22 +748,45 @@ $('r-go').onclick = () => {
   if (w - 2 * mg <= 0 || h - 2 * mg <= 0) { toast('Margem grande demais para o quadro'); return; }
   snap();
   const pts = $('r-rep').checked ? [] : S.stars.slice(), types = [...Array(ng).fill('grande'), ...Array(nm).fill('media'), ...Array(np).fill('pequena')];
+  const even = $('r-even').checked, randRot = $('r-rot').value === 'random';
+  // embaralha a ordem dos tipos para misturar os tamanhos pelo quadro
+  for (let i = types.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [types[i], types[j]] = [types[j], types[i]]; }
   const onBar = (x, y, r) => S.bars.some(b => x > b.x - r && x < b.x + b.w + r && y > b.y - r && y < b.y + b.h + r);
+  const nearest = (x, y) => pts.reduce((m, p) => Math.min(m, Math.hypot(p.x - x, p.y - y)), Infinity);
+  const rnd = () => [mg + Math.random() * (w - 2 * mg), mg + Math.random() * (h - 2 * mg)];
   let fail = 0;
   for (const type of types) {
     const size = S.types[type].size, r = size / K + 0.5;
-    let ok = null;
-    for (let tries = 0; tries < 400 && !ok; tries++) {
-      const x = mg + Math.random() * (w - 2 * mg), y = mg + Math.random() * (h - 2 * mg);
-      const d = tries < 300 ? md : md * (1 - (tries - 300) / 100); // relaxa aos poucos
-      if (!onBar(x, y, r) && pts.every(p => Math.hypot(p.x - x, p.y - y) >= d)) ok = { id: uid(), type, x: round(x), y: round(y), rot: Math.round(Math.random() * 72), size };
+    let best = null;
+    if (even) {
+      // "melhor candidato": entre vários pontos sorteados, fica o mais longe das estrelas já colocadas
+      for (let c = 0; c < 40; c++) {
+        const [x, y] = rnd(); if (onBar(x, y, r)) continue;
+        const d = nearest(x, y);
+        if (!best || d > best.d) best = { x, y, d };
+      }
+      if (best && best.d < md * 0.5) best = null; // não cabe nem com metade da distância mínima
+    } else {
+      for (let tries = 0; tries < 400 && !best; tries++) {
+        const [x, y] = rnd();
+        const d = tries < 300 ? md : md * (1 - (tries - 300) / 100); // relaxa aos poucos
+        if (!onBar(x, y, r) && nearest(x, y) >= d) best = { x, y };
+      }
     }
-    if (ok) pts.push(ok); else fail++;
+    if (best) pts.push({ id: uid(), type, x: round(best.x), y: round(best.y), rot: randRot ? Math.round(Math.random() * 72) : 0, size });
+    else fail++;
   }
   S.stars = pts; selId = null; changed();
   toast(fail ? `${fail} estrela(s) não couberam com essa distância` : `${types.length} estrelas distribuídas`);
 };
 
+// lembra as opções de distribuição neste navegador
+{
+  const DK = 'projetor-estrelas-dist', ids = ['r-g', 'r-md', 'r-p', 'r-d', 'r-m', 'r-rot', 'r-even', 'r-rep'];
+  try { const o = JSON.parse(localStorage.getItem(DK)) || {}; ids.forEach(i => { if (i in o) { const el = $(i); if (el.type === 'checkbox') el.checked = !!o[i]; else el.value = o[i]; } }); } catch (e) {}
+  const keep = () => { try { localStorage.setItem(DK, JSON.stringify(Object.fromEntries(ids.map(i => { const el = $(i); return [i, el.type === 'checkbox' ? el.checked : el.value]; })))); } catch (e) {} };
+  ids.forEach(i => $(i).addEventListener('change', keep));
+}
 $('undo').onclick = undo; $('redo').onclick = redo;
 const layoutJSON = () => JSON.stringify({ app: 'projetor-estrelas', version: 2, ...S }, null, 1);
 $('f-save').onclick = () => {
