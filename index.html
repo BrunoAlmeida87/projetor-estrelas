@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projetor de estrelas</title>
+<meta name="claude:search" content="Ferramenta para projetar na parede, com um projetor, estrelas adesivas em tamanho real e decidir onde colar cada uma. Adicione, arraste, gire e remova estrelas grandes e pequenas, ajuste o tamanho em centímetros, calibre a escala medindo um retângulo projetado e projete em tela cheia sobre fundo preto. Parecido com um editor de céu estrelado ou gabarito de decoração de parede.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#000;--panel:#11151c;--line:#273040;--ink:#e8edf3;--mute:#93a0b0;--accent:#f2c879;--big:#8fa3b5;--small:#e3cfa8}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 Outfit,system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;display:block;touch-action:none}
+#panel{position:fixed;top:0;right:0;bottom:0;width:340px;max-width:92vw;background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:14px 16px 40px;z-index:2;transition:transform .2s}
+body.hide #panel{transform:translateX(100%)}
+@media(prefers-reduced-motion:reduce){#panel{transition:none}}
+#toggle{position:fixed;top:10px;right:350px;z-index:3;transition:right .2s}
+body.hide #toggle{right:10px;opacity:.15}
+body.hide #toggle:hover,body.hide #toggle:focus-visible{opacity:1}
+h1{font-size:22px;line-height:1.1;margin:0 0 4px;font-weight:600}
+h1 span{color:var(--accent)}
+h2{font-size:14px;font-weight:600;margin:0 0 8px;color:var(--accent)}
+p.sub{margin:0 0 12px;color:var(--mute);font-size:13px}
+section{border-top:1px solid var(--line);padding:12px 0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+label{font-size:13px;color:var(--mute);display:block}
+label.chk{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px;margin:4px 0;cursor:pointer}
+input[type=number],input[type=text]{width:100%;font:inherit;font-size:16px;background:#0a0d12;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin-top:2px}
+input[type=color]{width:44px;height:36px;border:1px solid var(--line);border-radius:6px;background:#0a0d12;padding:2px}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+button{font:inherit;font-size:14px;background:#1c2330;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:38px;cursor:pointer}
+button:hover{background:#252e3e}
+button.on{background:var(--accent);color:#1a1206;border-color:var(--accent)}
+button.on kbd{background:#fff3;border-color:#1a120640;color:#1a1206}
+button.main{background:var(--accent);color:#1a1206;border-color:var(--accent);font-weight:600;width:100%;min-height:44px}
+button.warn{color:#ffb4a8}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.tools button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px}
+.tools svg{width:22px;height:22px}
+.type{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:end;margin:6px 0}
+.hint{font-size:12px;color:var(--mute);margin:6px 0 0}
+.note{font-size:13px;background:#2a2112;border:1px solid #5a4520;color:#f6deb0;border-radius:6px;padding:8px;margin:8px 0}
+.stat{font-size:13px;color:var(--mute)}
+.stat b{color:var(--ink);font-weight:600}
+kbd{font:12px/1 ui-monospace,monospace;background:#0a0d12;border:1px solid var(--line);border-radius:4px;padding:2px 5px}
+dl.keys{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13px;margin:0}
+dl.keys dd{margin:0;color:var(--mute)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1c2330;border:1px solid var(--line);padding:8px 14px;border-radius:8px;z-index:5;font-size:14px;opacity:0;pointer-events:none;transition:opacity .3s}
+#toast.show{opacity:1}
+#sel[hidden],#calibBox[hidden]{display:none}
+#calibBox{position:fixed;left:50%;top:50%;transform:translate(-50%,-30%);width:340px;max-width:70vw;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;z-index:4}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<button id="toggle" title="Mostrar/ocultar painel (H)">☰ Painel</button>
+
+<aside id="panel">
+  <h1>Projetor de <span>estrelas</span></h1>
+  <p class="sub">Monte o céu em tamanho real, projete na parede e cole cada adesivo em cima da estrela projetada.</p>
+  <button class="main" id="project">Projetar em tela cheia</button>
+  <p class="hint">Na projeção: <kbd>H</kbd> mostra o painel, <kbd>F</kbd> sai da tela cheia. Você continua podendo arrastar as estrelas.</p>
+
+  <section>
+    <h2>Ferramenta</h2>
+    <div class="tools">
+      <button id="t-grande" data-tool="grande"><svg viewBox="-1 -1 2 2"><path fill="#8fa3b5" d=""/></svg>Grande <kbd>1</kbd></button>
+      <button id="t-pequena" data-tool="pequena"><svg viewBox="-1 -1 2 2"><path fill="#e3cfa8" d=""/></svg>Pequena <kbd>2</kbd></button>
+      <button id="t-mover" data-tool="mover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3l14 9-6 1-3 6z"/></svg>Selecionar <kbd>3</kbd></button>
+    </div>
+    <p class="hint">Clique no quadro para colocar uma estrela. Arraste para mover. Roda do mouse gira a estrela selecionada. Com “Selecionar”, arrastar o fundo desloca a vista.</p>
+  </section>
+
+  <section id="sel" hidden>
+    <h2>Estrela selecionada</h2>
+    <div class="grid2">
+      <label>X a partir da esquerda (cm)<input type="number" id="s-x" step="0.5"></label>
+      <label>Y a partir do topo (cm)<input type="number" id="s-y" step="0.5"></label>
+      <label>Rotação (°)<input type="number" id="s-r" step="5"></label>
+      <label>Tipo<button id="s-type" style="width:100%;margin-top:2px">Grande</button></label>
+    </div>
+    <div class="row">
+      <button id="s-rl">↺ 15°</button><button id="s-rr">↻ 15°</button><button id="s-dup">Duplicar</button><button id="s-del" class="warn">Remover</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Estrelas</h2>
+    <div class="type">
+      <input type="color" id="c-grande" aria-label="Cor das grandes">
+      <label>Grande: tamanho (cm)<input type="number" id="z-grande" step="0.1" min="0.2"></label>
+      <div class="stat">Na tela: <b id="n-grande">0</b></div>
+    </div>
+    <div class="type">
+      <input type="color" id="c-pequena" aria-label="Cor das pequenas">
+      <label>Pequena: tamanho (cm)<input type="number" id="z-pequena" step="0.1" min="0.2"></label>
+      <div class="stat">Na tela: <b id="n-pequena">0</b></div>
+    </div>
+    <p class="hint">Tamanho = largura de ponta a ponta (das duas pontas laterais). Meça um adesivo com a régua e ajuste aqui. Estimativa inicial pela foto: 2 cm e 1 cm.</p>
+  </section>
+
+  <section>
+    <h2>Calibração</h2>
+    <button id="calib" style="width:100%">Calibrar escala</button>
+    <p class="stat">Escala atual: <b id="scaleTxt"></b></p>
+    <label class="chk"><input type="checkbox" id="o-test"> Mostrar quadrado de teste de 10 × 10 cm</label>
+    <div class="note" id="dprWarn" hidden>O zoom do navegador mudou desde a calibração. Volte o zoom para o mesmo valor (Ctrl + 0) ou calibre de novo.</div>
+  </section>
+
+  <section>
+    <h2>Quadro na parede</h2>
+    <div class="grid2">
+      <label>Largura (cm)<input type="number" id="b-w" step="1" min="1"></label>
+      <label>Altura (cm)<input type="number" id="b-h" step="1" min="1"></label>
+    </div>
+    <div class="row"><button id="b-fit">Quadro = área projetada</button></div>
+    <p class="hint">Se a parede for maior que a projeção, desloque a vista e mova o projetor por partes.</p>
+    <div class="grid2">
+      <label>Vista: início X (cm)<input type="number" id="v-x" step="5"></label>
+      <label>Vista: início Y (cm)<input type="number" id="v-y" step="5"></label>
+    </div>
+    <div class="row"><button id="v-zero">Zerar vista</button></div>
+    <p class="stat" id="viewTxt"></p>
+  </section>
+
+  <section>
+    <h2>Distribuir aleatoriamente</h2>
+    <div class="grid2">
+      <label>Grandes<input type="number" id="r-g" min="0" step="1" value="20"></label>
+      <label>Pequenas<input type="number" id="r-p" min="0" step="1" value="40"></label>
+      <label>Distância mínima (cm)<input type="number" id="r-d" min="0" step="0.5" value="6"></label>
+      <label>Margem da borda (cm)<input type="number" id="r-m" min="0" step="0.5" value="3"></label>
+    </div>
+    <label class="chk"><input type="checkbox" id="r-rep" checked> Substituir as estrelas atuais</label>
+    <button id="r-go" style="width:100%">Distribuir</button>
+  </section>
+
+  <section>
+    <h2>Exibição</h2>
+    <label class="chk"><input type="checkbox" id="o-border"> Borda do quadro</label>
+    <label class="chk"><input type="checkbox" id="o-grid"> Grade a cada 10 cm</label>
+    <label class="chk"><input type="checkbox" id="o-outline"> Só contorno das estrelas</label>
+    <label class="chk"><input type="checkbox" id="o-num"> Numerar estrelas</label>
+    <label class="chk"><input type="checkbox" id="o-lock"> Travar (não mover sem querer)</label>
+  </section>
+
+  <section>
+    <h2>Arquivo</h2>
+    <div class="row">
+      <button id="undo">Desfazer</button><button id="redo">Refazer</button>
+      <button id="f-save">Baixar JSON</button>
+      <button id="f-copy">Copiar JSON</button>
+      <button id="f-load">Abrir JSON</button>
+      <button id="f-clear" class="warn">Apagar estrelas</button>
+    </div>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+    <p class="hint">O layout é salvo sozinho neste navegador.</p>
+  </section>
+
+  <section>
+    <h2>Atalhos</h2>
+    <dl class="keys">
+      <dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt><dd>Grande, pequena, selecionar</dd>
+      <dt><kbd>Del</kbd></dt><dd>Remove a selecionada</dd>
+      <dt><kbd>R</kbd> / <kbd>⇧R</kbd></dt><dd>Gira 15° (roda do mouse: 5°)</dd>
+      <dt>Setas</dt><dd>Move 0,5 cm (⇧ 5 cm, Alt 0,1 cm); sem seleção, desloca a vista</dd>
+      <dt><kbd>Ctrl Z</kbd> / <kbd>Ctrl Y</kbd></dt><dd>Desfazer / refazer</dd>
+      <dt><kbd>H</kbd> <kbd>F</kbd> <kbd>G</kbd></dt><dd>Painel, tela cheia, grade</dd>
+      <dt><kbd>Esc</kbd></dt><dd>Tira a seleção</dd>
+    </dl>
+  </section>
+</aside>
+<div id="calibBox" hidden>
+  <h2>Calibração</h2>
+  <p class="hint">Meça na parede, com trena, a largura A e a altura B do retângulo branco. Use tela cheia e zoom do navegador em 100%.</p>
+  <div class="grid2">
+    <label>Largura A (cm)<input type="number" id="m-w" step="0.1" min="1"></label>
+    <label>Altura B (cm)<input type="number" id="m-h" step="0.1" min="1"></label>
+  </div>
+  <div class="row"><button id="m-apply" class="on">Aplicar</button><button id="m-cancel">Cancelar</button><button id="m-fs">Tela cheia</button></div>
+  <p class="hint" id="calibPx"></p>
+</div>
+<div id="toast"></div>
+
+<script>
+{
+const KEY = 'projetor-estrelas-v1';
+const CM_DEFAULT = 96 / 2.54; // px por cm até calibrar
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+
+const defaults = () => ({
+  types: { grande: { size: 2, color: '#8fa3b5' }, pequena: { size: 1, color: '#e3cfa8' } },
+  board: { w: 200, h: 120 },
+  scale: { x: CM_DEFAULT, y: CM_DEFAULT, dpr: window.devicePixelRatio || 1, calibrated: false },
+  view: { x: -2, y: -2 },
+  show: { border: true, grid: false, outline: false, num: false, lock: false, test: false },
+  stars: []
+});
+
+let S = defaults();
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY));
+  if (saved) S = merge(defaults(), saved);
+} catch (e) {}
+
+function merge(base, o) {
+  if (!o || typeof o !== 'object') return base;
+  for (const k of Object.keys(base)) {
+    if (!(k in o)) continue;
+    if (k === 'stars') base.stars = Array.isArray(o.stars) ? o.stars.filter(s => s && isFinite(s.x) && isFinite(s.y)).map(s => ({ id: s.id || uid(), type: s.type === 'pequena' ? 'pequena' : 'grande', x: +s.x, y: +s.y, rot: +s.rot || 0 })) : [];
+    else if (base[k] && typeof base[k] === 'object') merge(base[k], o[k]);
+    else base[k] = o[k];
+  }
+  return base;
+}
+
+let tool = 'grande', selId = null, calibOn = false;
+let undoStack = [], redoStack = [];
+let W = 0, H = 0, dpr = 1;
+
+function uid() { return Math.random().toString(36).slice(2, 9); }
+const sel = () => S.stars.find(s => s.id === selId);
+
+/* ---------- forma da estrela ---------- */
+// raio externo R; largura de ponta a ponta = 2R·sen72°
+const K = 2 * Math.sin(72 * Math.PI / 180);
+const INNER = 0.45;
+function starPts(R) {
+  const p = [];
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? R * INNER : R;
+    p.push([r * Math.cos(a), r * Math.sin(a)]);
+  }
+  return p;
+}
+document.querySelectorAll('.tools path[d=""]').forEach(el => {
+  el.setAttribute('d', 'M' + starPts(0.95).map(p => p.map(n => n.toFixed(3)).join(' ')).join('L') + 'Z');
+});
+
+/* ---------- desenho ---------- */
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  W = innerWidth; H = innerHeight;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  $('dprWarn').hidden = !S.scale.calibrated || Math.abs(dpr - S.scale.dpr) < 0.01;
+  draw(); ui();
+}
+const toPx = (x, y) => [(x - S.view.x) * S.scale.x, (y - S.view.y) * S.scale.y];
+const toCm = (px, py) => [px / S.scale.x + S.view.x, py / S.scale.y + S.view.y];
+
+function draw() {
+  const sx = S.scale.x, sy = S.scale.y;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
+  // transformação: unidades em cm
+  ctx.setTransform(dpr * sx, 0, 0, dpr * sy, -S.view.x * sx * dpr, -S.view.y * sy * dpr);
+  const px = 1 / sx; // 1 pixel em cm (aprox.)
+  const { w, h } = S.board;
+
+  if (S.show.grid) {
+    ctx.lineWidth = px;
+    for (let x = 10; x < w; x += 10) { ctx.strokeStyle = x % 50 ? '#1a1f28' : '#2c3442'; line(x, 0, x, h); }
+    for (let y = 10; y < h; y += 10) { ctx.strokeStyle = y % 50 ? '#1a1f28' : '#2c3442'; line(0, y, w, y); }
+    ctx.fillStyle = '#4a5568'; ctx.font = `${11 * px}px Outfit, sans-serif`;
+    for (let x = 50; x < w; x += 50) ctx.fillText(x + ' cm', x + 3 * px, 12 * px);
+    for (let y = 50; y < h; y += 50) ctx.fillText(y + ' cm', 3 * px, y - 3 * px);
+  }
+  if (S.show.border) {
+    ctx.strokeStyle = '#5b6678'; ctx.lineWidth = 2 * px; ctx.setLineDash([8 * px, 6 * px]);
+    ctx.strokeRect(0, 0, w, h); ctx.setLineDash([]);
+  }
+  if (S.show.test) {
+    const x0 = S.view.x + 20 * px, y0 = S.view.y + 20 * px;
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * px; ctx.strokeRect(x0, y0, 10, 10);
+    ctx.fillStyle = '#fff'; ctx.font = `${13 * px}px Outfit, sans-serif`;
+    ctx.fillText('10 × 10 cm', x0, y0 + 10 + 16 * px);
+  }
+
+  S.stars.forEach((s, i) => {
+    const t = S.types[s.type], R = t.size / K;
+    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot * Math.PI / 180);
+    ctx.beginPath(); starPts(R).forEach((p, j) => j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath();
+    if (S.show.outline) { ctx.strokeStyle = t.color; ctx.lineWidth = 1.5 * px; ctx.stroke(); }
+    else { ctx.fillStyle = t.color; ctx.fill(); }
+    ctx.restore();
+    if (s.id === selId) {
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5 * px; ctx.setLineDash([3 * px, 3 * px]);
+      ctx.beginPath(); ctx.ellipse(s.x, s.y, R + 4 * px, R + 4 * px, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (S.show.num) {
+      ctx.fillStyle = '#c9d3df'; ctx.font = `${11 * px}px Outfit, sans-serif`;
+      ctx.fillText(i + 1, s.x + R + 3 * px, s.y - R);
+    }
+  });
+
+  if (calibOn) drawCalib();
+}
+function line(a, b, c, d) { ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke(); }
+
+function calibRect() {
+  const x = Math.round(W * 0.1), y = Math.round(H * 0.1);
+  return { x, y, w: W - 2 * x, h: H - 2 * y };
+}
+function drawCalib() {
+  const r = calibRect();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeRect(r.x, r.y, r.w, r.h);
+  ctx.lineWidth = 1;
+  // cruzes nos cantos
+  [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]].forEach(([x, y]) => {
+    line(x - 20, y, x + 20, y); line(x, y - 20, x, y + 20);
+  });
+  ctx.fillStyle = '#fff'; ctx.font = '600 28px Outfit, sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('A', r.x + r.w / 2, r.y - 12);
+  ctx.textBaseline = 'middle'; ctx.fillText('B', r.x - 24, r.y + r.h / 2);
+  ctx.font = '18px Outfit, sans-serif';
+  ctx.fillText('Meça a largura A e a altura B deste retângulo na parede', r.x + r.w / 2, r.y + 40);
+  ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+}
+
+/* ---------- interface ---------- */
+const fmt = n => (Math.round(n * 10) / 10).toLocaleString('pt-BR');
+function ui() {
+  for (const t of ['grande', 'pequena', 'mover']) $('t-' + t).classList.toggle('on', tool === t);
+  for (const t of ['grande', 'pequena']) {
+    setVal('z-' + t, S.types[t].size); $('c-' + t).value = S.types[t].color;
+    $('n-' + t).textContent = S.stars.filter(s => s.type === t).length;
+  }
+  setVal('b-w', S.board.w); setVal('b-h', S.board.h);
+  setVal('v-x', round(S.view.x)); setVal('v-y', round(S.view.y));
+  for (const k of ['border', 'grid', 'outline', 'num', 'lock', 'test']) $('o-' + k).checked = S.show[k];
+  $('scaleTxt').textContent = `${fmt(S.scale.x)} × ${fmt(S.scale.y)} px/cm` + (S.scale.calibrated ? '' : ' (não calibrado)');
+  const [vw, vh] = [W / S.scale.x, H / S.scale.y];
+  $('viewTxt').textContent = `Área projetada: ${fmt(vw)} × ${fmt(vh)} cm`;
+  const s = sel();
+  $('sel').hidden = !s;
+  if (s) {
+    setVal('s-x', round(s.x)); setVal('s-y', round(s.y)); setVal('s-r', Math.round(s.rot));
+    $('s-type').textContent = s.type === 'grande' ? 'Grande' : 'Pequena';
+  }
+  const r = calibRect();
+  $('calibPx').textContent = `Retângulo: ${r.w} × ${r.h} px`;
+    $('calibBox').hidden = !calibOn;
+  $('undo').disabled = !undoStack.length; $('redo').disabled = !redoStack.length;
+}
+const round = n => Math.round(n * 10) / 10;
+function setVal(id, v) { const el = $(id); if (document.activeElement !== el) el.value = v; }
+
+let saveT;
+function changed() {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }, 250);
+  draw(); ui();
+}
+function snap() {
+  undoStack.push(JSON.stringify(S.stars)); if (undoStack.length > 200) undoStack.shift();
+  redoStack = [];
+}
+function undo() { if (!undoStack.length) return; redoStack.push(JSON.stringify(S.stars)); S.stars = JSON.parse(undoStack.pop()); if (!sel()) selId = null; changed(); }
+function redo() { if (!redoStack.length) return; undoStack.push(JSON.stringify(S.stars)); S.stars = JSON.parse(redoStack.pop()); if (!sel()) selId = null; changed(); }
+
+let toastT;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2200); }
+
+/* ---------- ponteiro ---------- */
+function hit(cx, cy) {
+  const tol = 8 / S.scale.x;
+  for (let i = S.stars.length - 1; i >= 0; i--) {
+    const s = S.stars[i], R = S.types[s.type].size / K;
+    if (Math.hypot(s.x - cx, s.y - cy) <= R + tol) return s;
+  }
+  return null;
+}
+let drag = null, wheelT = null;
+cv.addEventListener('pointerdown', e => {
+  if (calibOn) return;
+  cv.setPointerCapture(e.pointerId);
+  const [cx, cy] = toCm(e.clientX, e.clientY);
+  const pan = e.button === 1 || e.button === 2;
+  const s = pan ? null : hit(cx, cy);
+  if (s) {
+    selId = s.id;
+    if (!S.show.lock) { drag = { mode: 'star', s, dx: s.x - cx, dy: s.y - cy, moved: false }; }
+  } else if (!pan && (tool === 'grande' || tool === 'pequena') && !S.show.lock) {
+    snap();
+    const n = { id: uid(), type: tool, x: round(cx), y: round(cy), rot: 0 };
+    S.stars.push(n); selId = n.id;
+    drag = { mode: 'star', s: n, dx: n.x - cx, dy: n.y - cy, moved: true, fresh: true };
+  } else {
+    selId = null;
+    drag = { mode: 'pan', x: e.clientX, y: e.clientY, vx: S.view.x, vy: S.view.y };
+  }
+  changed();
+});
+cv.addEventListener('pointermove', e => {
+  if (!drag) { cv.style.cursor = !calibOn && hit(...toCm(e.clientX, e.clientY)) ? 'grab' : (tool === 'mover' ? 'default' : 'crosshair'); return; }
+  if (drag.mode === 'star') {
+    const [cx, cy] = toCm(e.clientX, e.clientY);
+    if (!drag.moved) { snap(); drag.moved = true; }
+    drag.s.x = round(cx + drag.dx); drag.s.y = round(cy + drag.dy);
+    cv.style.cursor = 'grabbing';
+  } else {
+    S.view.x = drag.vx - (e.clientX - drag.x) / S.scale.x;
+    S.view.y = drag.vy - (e.clientY - drag.y) / S.scale.y;
+  }
+  draw(); ui();
+});
+const end = () => { if (drag) { drag = null; changed(); } };
+cv.addEventListener('pointerup', end);
+cv.addEventListener('pointercancel', end);
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('wheel', e => {
+  const s = sel(); if (!s || S.show.lock) return;
+  e.preventDefault();
+  if (!wheelT) snap();
+  clearTimeout(wheelT); wheelT = setTimeout(() => wheelT = null, 400);
+  s.rot = ((s.rot + (e.deltaY > 0 ? 5 : -5)) % 360 + 360) % 360;
+  changed();
+}, { passive: false });
+
+
+/* ---------- ações ---------- */
+function setTool(t) { tool = t; ui(); }
+function rotSel(d) { const s = sel(); if (!s) return; snap(); s.rot = ((s.rot + d) % 360 + 360) % 360; changed(); }
+function delSel() { const s = sel(); if (!s) return; snap(); S.stars = S.stars.filter(x => x !== s); selId = null; changed(); }
+function moveSel(dx, dy) { const s = sel(); if (!s) return; snap(); s.x = round(s.x + dx); s.y = round(s.y + dy); changed(); }
+
+document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+$('s-rl').onclick = () => rotSel(-15);
+$('s-rr').onclick = () => rotSel(15);
+$('s-del').onclick = delSel;
+$('s-dup').onclick = () => { const s = sel(); if (!s) return; snap(); const n = { ...s, id: uid(), x: round(s.x + S.types[s.type].size * 1.5) }; S.stars.push(n); selId = n.id; changed(); };
+$('s-type').onclick = () => { const s = sel(); if (!s) return; snap(); s.type = s.type === 'grande' ? 'pequena' : 'grande'; changed(); };
+for (const [id, k] of [['s-x', 'x'], ['s-y', 'y'], ['s-r', 'rot']]) {
+  $(id).addEventListener('change', () => { const s = sel(), v = parseFloat($(id).value); if (!s || !isFinite(v)) return; snap(); s[k] = v; changed(); });
+}
+for (const t of ['grande', 'pequena']) {
+  $('z-' + t).addEventListener('input', () => { const v = parseFloat($('z-' + t).value); if (v > 0) { S.types[t].size = v; changed(); } });
+  $('c-' + t).addEventListener('input', () => { S.types[t].color = $('c-' + t).value; changed(); });
+}
+$('b-w').addEventListener('input', () => { const v = parseFloat($('b-w').value); if (v > 0) { S.board.w = v; changed(); } });
+$('b-h').addEventListener('input', () => { const v = parseFloat($('b-h').value); if (v > 0) { S.board.h = v; changed(); } });
+$('v-x').addEventListener('change', () => { const v = parseFloat($('v-x').value); if (isFinite(v)) { S.view.x = v; changed(); } });
+$('v-y').addEventListener('change', () => { const v = parseFloat($('v-y').value); if (isFinite(v)) { S.view.y = v; changed(); } });
+$('v-zero').onclick = () => { S.view.x = 0; S.view.y = 0; changed(); };
+$('b-fit').onclick = () => {
+  S.view.x = 0; S.view.y = 0;
+  S.board.w = Math.floor(W / S.scale.x * 10) / 10; S.board.h = Math.floor(H / S.scale.y * 10) / 10;
+  changed(); toast('Quadro ajustado à área projetada');
+};
+for (const k of ['border', 'grid', 'outline', 'num', 'lock', 'test']) {
+  $('o-' + k).addEventListener('change', () => { S.show[k] = $('o-' + k).checked; changed(); });
+}
+
+function setCalib(on) {
+  calibOn = on; togglePanel(on ? true : false); draw(); ui();
+  if (on) setTimeout(() => $('m-w').focus(), 50);
+}
+$('calib').onclick = () => setCalib(!calibOn);
+$('m-cancel').onclick = () => setCalib(false);
+$('m-fs').onclick = () => fullscreen(!document.fullscreenElement);
+$('m-apply').onclick = () => {
+  const mw = parseFloat($('m-w').value), mh = parseFloat($('m-h').value), r = calibRect();
+  if (!(mw > 0)) { toast('Informe a largura A medida em cm'); return; }
+  // mantém fixo o ponto da parede no canto superior esquerdo da tela
+  S.scale.x = r.w / mw; S.scale.y = mh > 0 ? r.h / mh : S.scale.x;
+  S.scale.dpr = dpr; S.scale.calibrated = true;
+  $('dprWarn').hidden = true; setCalib(false);
+  changed(); toast('Calibrado: as estrelas agora estão em tamanho real');
+};
+
+$('r-go').onclick = () => {
+  const ng = Math.max(0, parseInt($('r-g').value) || 0), np = Math.max(0, parseInt($('r-p').value) || 0);
+  const md = Math.max(0, parseFloat($('r-d').value) || 0), mg = Math.max(0, parseFloat($('r-m').value) || 0);
+  const { w, h } = S.board;
+  if (w - 2 * mg <= 0 || h - 2 * mg <= 0) { toast('Margem grande demais para o quadro'); return; }
+  snap();
+  const keep = $('r-rep').checked ? [] : S.stars.slice();
+  const pts = keep.slice(), types = [...Array(ng).fill('grande'), ...Array(np).fill('pequena')];
+  let fail = 0;
+  for (const type of types) {
+    let ok = null;
+    for (let tries = 0; tries < 400 && !ok; tries++) {
+      const x = mg + Math.random() * (w - 2 * mg), y = mg + Math.random() * (h - 2 * mg);
+      const d = tries < 300 ? md : md * (1 - (tries - 300) / 100); // relaxa aos poucos
+      if (pts.every(p => Math.hypot(p.x - x, p.y - y) >= d)) ok = { id: uid(), type, x: round(x), y: round(y), rot: Math.round(Math.random() * 72) };
+    }
+    if (ok) pts.push(ok); else fail++;
+  }
+  S.stars = pts; selId = null; changed();
+  toast(fail ? `${fail} estrela(s) não couberam com essa distância` : `${types.length} estrelas distribuídas`);
+};
+
+$('undo').onclick = undo; $('redo').onclick = redo;
+const layoutJSON = () => JSON.stringify({ app: 'projetor-estrelas', version: 1, ...S }, null, 1);
+$('f-save').onclick = () => {
+  try {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([layoutJSON()], { type: 'application/json' }));
+    a.download = 'estrelas-' + new Date().toLocaleDateString('pt-BR').split('/').reverse().join('-') + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+  } catch (e) { toast('Download bloqueado; use “Copiar JSON”'); }
+};
+$('f-copy').onclick = async () => {
+  try { await navigator.clipboard.writeText(layoutJSON()); toast('JSON copiado'); }
+  catch (e) { toast('Não foi possível copiar'); }
+};
+$('f-load').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const f = $('file').files[0]; if (!f) return;
+  try {
+    const o = JSON.parse(await f.text());
+    snap(); S = merge(defaults(), o); selId = null; changed(); resize(); toast('Layout carregado');
+  } catch (e) { toast('Arquivo inválido'); }
+  $('file').value = '';
+};
+$('f-clear').onclick = () => {
+  if (!S.stars.length) return;
+  snap(); S.stars = []; selId = null; changed(); toast('Estrelas apagadas — Ctrl+Z desfaz');
+};
+
+function togglePanel(force) { document.body.classList.toggle('hide', force); }
+$('toggle').onclick = () => togglePanel();
+async function fullscreen(on) {
+  try {
+    if (on && !document.fullscreenElement) await document.documentElement.requestFullscreen();
+    else if (!on && document.fullscreenElement) await document.exitFullscreen();
+  } catch (e) { toast('Tela cheia bloqueada aqui; use F11 no navegador'); }
+}
+$('project').onclick = () => { selId = null; togglePanel(true); fullscreen(true); changed(); toast('H mostra o painel'); };
+
+addEventListener('keydown', e => {
+  const tag = e.target.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA') { if (e.key === 'Escape') e.target.blur(); if (e.key === 'Enter' && calibOn) $('m-apply').click(); return; }
+  const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
+  if (ctrl && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (ctrl && k === 'y') { e.preventDefault(); redo(); return; }
+  if (ctrl) return;
+  const step = e.shiftKey ? 5 : e.altKey ? 0.1 : 0.5;
+  const arrows = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
+  if (arrows[k]) {
+    e.preventDefault();
+    const [dx, dy] = arrows[k];
+    if (sel() && !S.show.lock) moveSel(dx * step, dy * step);
+    else { S.view.x += dx * (e.shiftKey ? 20 : 5); S.view.y += dy * (e.shiftKey ? 20 : 5); changed(); }
+    return;
+  }
+  if (k === '1') setTool('grande');
+  else if (k === '2') setTool('pequena');
+  else if (k === '3') setTool('mover');
+  else if ((k === 'delete' || k === 'backspace') && !S.show.lock) delSel();
+  else if (k === 'r' && !S.show.lock) rotSel(e.shiftKey ? -15 : 15);
+  else if (k === 'h') togglePanel();
+  else if (k === 'f') fullscreen(!document.fullscreenElement);
+  else if (k === 'g') { S.show.grid = !S.show.grid; changed(); }
+  else if (k === 'escape') { selId = null; if (calibOn) setCalib(false); changed(); }
+});
+
+addEventListener('resize', resize);
+document.addEventListener('fullscreenchange', resize);
+if (document.fonts) document.fonts.ready.then(draw);
+resize();
+if (!S.scale.calibrated) toast('Comece pela calibração para ver o tamanho real');
+}
+</script>
+</body>
+</html>

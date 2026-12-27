@@ -6,7 +6,21 @@ Site para projetar na parede, com um projetor, as estrelas adesivas e ajudar a d
 
 Abrir o site no computador ligado ao projetor, apontar para a parede e montar o desenho do céu de estrelas em tamanho real. Depois é só colar cada adesivo em cima da estrela projetada.
 
-## Funcionalidades planejadas
+## Como usar
+
+Abra o `index.html` no navegador do computador ligado ao projetor (ou publique no GitHub Pages).
+
+1. **Calibrar**: clique em *Calibrar escala*, entre em tela cheia, meça com trena a largura A e a altura B do retângulo branco projetado na parede e clique em *Aplicar*. Confira com o *quadrado de teste de 10 × 10 cm*.
+2. **Tamanho das estrelas**: meça um adesivo grande e um pequeno (largura de ponta a ponta) e informe em cm. Começa com 2 cm e 1 cm.
+3. **Quadro**: informe a largura e a altura da área da parede em cm, ou use *Quadro = área projetada*. Se a parede for maior que a projeção, use *Vista: início X/Y* para projetar uma parte de cada vez.
+4. **Montar**: escolha a ferramenta (1 grande, 2 pequena, 3 selecionar), clique para adicionar, arraste para mover, roda do mouse ou `R` para girar, `Del` para remover. *Distribuir aleatoriamente* cria um céu inicial.
+5. **Projetar**: *Projetar em tela cheia* esconde o painel (`H` mostra de novo). Marque *Travar* para não mover nada sem querer enquanto cola.
+
+O layout fica salvo no navegador e pode ser baixado/aberto como JSON.
+
+**Importante:** não mude o zoom do navegador (Ctrl + 0 = 100%) nem a resolução depois de calibrar, e refaça a calibração se o projetor mudar de lugar ou de zoom.
+
+## Funcionalidades
 
 - Estrelas em dois tipos, como no adesivo comprado: grandes azul-acinzentadas e pequenas bege, sobre fundo escuro na projeção.
 - Tamanho de cada tipo de estrela ajustável (em cm), para bater com o adesivo real.
