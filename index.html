@@ -54,7 +54,9 @@ dl.keys dd{margin:0;color:var(--mute)}
 body.proj #panel,body.proj #toggle,body.proj #calibBox{display:none}
 body.proj:fullscreen canvas,body.proj.idle canvas{cursor:none}
 #projHint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 22px;max-width:520px;z-index:4;text-align:center}
-#projHint[hidden]{display:none}
+#projHint[hidden],#projFs[hidden]{display:none}
+#projFs{position:fixed;top:10px;right:10px;z-index:3;opacity:.6}
+#projFs:hover,#projFs:focus-visible{opacity:1}
 #projHint h2{font-size:20px}
 .pill{display:inline-block;font-size:12px;border-radius:99px;padding:2px 8px;background:#1c2330;color:var(--mute)}
 .pill.ok{background:#173322;color:#9be0b4}
@@ -234,6 +236,7 @@ body.hide #zoomBar,body.hide #calWarn,body.proj #zoomBar,body.proj #calWarn,#zoo
   <button id="z-fit">Ver quadro inteiro</button><button id="z-real">Tamanho real</button>
 </div>
 <div id="calWarn" hidden>Ainda não calibrado: o tamanho na parede ainda não é o real. Clique aqui para calibrar.</div>
+<button id="projFs" hidden>⛶ Tela cheia (F)</button>
 <div id="toast"></div>
 
 <script>
@@ -337,7 +340,7 @@ function resize() {
   W = innerWidth; H = innerHeight;
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   cv.style.width = W + 'px'; cv.style.height = H + 'px';
-  if (PROJ) { if (document.fullscreenElement) $('projHint').hidden = true; announce(); }
+  if (PROJ) { const fs = !!document.fullscreenElement; if (fs) $('projHint').hidden = true; $('projFs').hidden = fs; announce(); }
   draw(); ui();
 }
 
@@ -507,6 +510,7 @@ if (PROJ) {
   $('projHint').hidden = false;
   setInterval(announce, 2000);
   $('ph-fs').onclick = () => fullscreen(true);
+  $('projFs').onclick = () => fullscreen(true);
   $('ph-x').onclick = () => { $('projHint').hidden = true; };
   let idleT; addEventListener('pointermove', () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 2500); });
 } else {
