@@ -11,9 +11,9 @@ Abrir o site no computador ligado ao projetor, apontar para a parede e montar o 
 Abra o `index.html` no navegador do computador ligado ao projetor (ou publique no GitHub Pages).
 
 1. **Calibrar**: clique em *Calibrar escala*, entre em tela cheia, meça com trena a largura A e a altura B do retângulo branco projetado na parede e clique em *Aplicar*. Confira com o *quadrado de teste de 10 × 10 cm*.
-2. **Tamanho das estrelas**: meça um adesivo grande e um pequeno (largura de ponta a ponta) e informe em cm. Começa com 2 cm e 1 cm. Mudar no painel muda todas daquele tipo; selecionando uma estrela, dá para mudar só ela. O último tamanho usado fica salvo e vale para as próximas.
+2. **Tamanho das estrelas**: meça um adesivo grande, um médio e um pequeno (largura de ponta a ponta) e informe em cm. Começa com 2 cm, 1,5 cm e 1 cm. Mudar no painel muda todas daquele tipo; selecionando uma estrela, dá para mudar só ela. O último tamanho usado fica salvo e vale para as próximas.
 3. **Quadro**: é sempre a imagem inteira do projetor, calculada sozinha pela calibração. Para mudar o tamanho na parede, use o zoom e a distância do projetor e calibre de novo.
-4. **Montar**: escolha a ferramenta (1 grande, 2 pequena, 3 selecionar), clique para adicionar, arraste para mover, roda do mouse ou `R` para girar, `Del` para remover. *Distribuir aleatoriamente* cria um céu inicial.
+4. **Montar**: escolha a ferramenta (1 grande, 2 média, 3 pequena, 4 selecionar), clique para adicionar, arraste para mover, roda do mouse ou `R` para girar, `Del` para remover. *Distribuir aleatoriamente* cria um céu inicial.
 5. **Faixas de rodameio**: *Adicionar faixa* (ou `B`) coloca uma faixa na largura do quadro. Na imagem (no notebook ou no projetor), arraste para mover e puxe qualquer borda ou canto para mudar o tamanho. No painel, altura, distância do topo e cor mudam na hora.
 6. **Projetar**: *Projetar em tela cheia* esconde o painel (`H` mostra de novo). Marque *Travar* para não mover nada sem querer enquanto cola.
 
@@ -21,7 +21,7 @@ Abra o `index.html` no navegador do computador ligado ao projetor (ou publique n
 
 1. No Windows, `Win + P` → **Estender**.
 2. Clique em *Abrir janela do projetor (2ª tela)*, arraste a janela nova para a tela do projetor e dê dois cliques (ou `F`) para tela cheia.
-3. Edite pelo painel no notebook ou direto na janela do projetor (clique, arraste, `R`, `Del`, `1`/`2`/`3`); as duas janelas ficam sincronizadas.
+3. Edite pelo painel no notebook ou direto na janela do projetor (clique, arraste, `R`, `Del`, `1`–`4`); as duas janelas ficam sincronizadas.
 4. Calibre com a janela do projetor já em tela cheia.
 
 ### Prévia no notebook
@@ -34,7 +34,7 @@ O layout fica salvo no navegador e pode ser baixado/aberto como JSON.
 
 ## Funcionalidades
 
-- Estrelas em dois tipos, como no adesivo comprado: grandes azul-acinzentadas e pequenas bege, sobre fundo escuro na projeção.
+- Estrelas em três tamanhos (grande, média e pequena), com cor e tamanho ajustáveis, sobre fundo escuro na projeção.
 - Tamanho de cada tipo de estrela ajustável (em cm), para bater com o adesivo real.
 - Adicionar, arrastar, girar e remover cada estrela livremente.
 - Quadro de projeção com tamanho ajustável (largura e altura da área na parede, em cm), com calibração para converter cm em pixels.
