@@ -142,7 +142,7 @@ body.hide #zoomBar,body.hide #calWarn,body.proj #zoomBar,body.proj #calWarn,#zoo
 
   <section>
     <h2>Calibração</h2>
-    <button id="calib" style="width:100%">Calibrar escala</button>
+    <div class="row"><button id="calib" style="flex:1">Calibrar escala</button><button id="calibReset" class="warn">Resetar calibração</button></div>
     <p class="stat">Escala atual: <b id="scaleTxt"></b></p>
     <label class="chk"><input type="checkbox" id="o-test"> Mostrar quadrado de teste de 10 × 10 cm</label>
     <div class="note" id="dprWarn" hidden>O zoom do navegador ou da tela mudou desde a calibração. Volte para o mesmo valor (Ctrl + 0) ou calibre de novo.</div>
@@ -679,6 +679,10 @@ for (const k of ['border', 'grid', 'outline', 'num', 'lock', 'test']) {
 
 $('calib').onclick = () => setCalib(!calibOn);
 $('m-cancel').onclick = () => setCalib(false);
+$('calibReset').onclick = () => {
+  S.scale.x = S.scale.y = CM_DEFAULT; S.scale.calibrated = false; S.scale.dpr = screenDims().dpr;
+  changed(); toast('Calibração apagada. Clique em “Calibrar escala” para medir de novo.');
+};
 $('m-fs').onclick = () => { if (proj) toast('Dê dois cliques na janela do projetor para tela cheia'); else fullscreen(!document.fullscreenElement); };
 $('m-apply').onclick = () => {
   const mw = parseFloat($('m-w').value), mh = parseFloat($('m-h').value), r = calibRect();
